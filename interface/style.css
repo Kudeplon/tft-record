@@ -428,3 +428,14 @@ input:focus { border-color: var(--or-fonce); }
 .placement-legende i { width: 14px; height: 14px; display: inline-block; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 .placement-legende i.role-tank { background: #2c4a73; } .placement-legende i.role-carry { background: #7a5a22; }
 .placement-legende i.role-soutien { background: #1d5b57; }
+
+.case-hex.role-garde { background: #5b3a7a; }
+.case-hex.role-combattant { background: #6a2f3a; }
+.placement-legende i.role-garde { background: #5b3a7a; } .placement-legende i.role-combattant { background: #6a2f3a; }
+
+.barre-placement { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.barre-placement .filtres { margin: 0; }
+.unite-placee { cursor: grab; }
+.unite-placee:active { cursor: grabbing; }
+.etat-placement { letter-spacing: 0; margin-left: 6px; color: var(--texte-discret, #a09b8c); }
+.etat-placement a { color: #0ac8b9; cursor: pointer; text-decoration: underline; }

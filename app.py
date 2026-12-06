@@ -29,6 +29,8 @@ import enregistreur as E  # noqa: E402
 
 PARTIES = ICI / "parties"
 COMPOS = ICI / "donnees" / "compos.json"
+PLACEMENTS_PERSO = ICI / "donnees" / "placements_perso.json"   # {compo: {"Niveau 7" | "Plateau final": [...]}}
+LIENS_AUTORISES = {"blitz": "https://blitz.gg/tft/comps"}      # pages ouvertes dans le navigateur (rien n'est copié)
 FICHIER_CLE = ICI / "cle_riot.txt"
 FICHIER_JOUEUR = ICI / "joueur.txt"
 ICONE = ICI / "icone" / "icone.ico"
@@ -66,6 +68,12 @@ class Api:
 
     def ouvrir_dossier(self, partie=None):
         os.startfile(PARTIES / partie if partie else ICI)
+
+    def ouvrir_lien(self, cle):
+        """Ouvre une page connue dans le navigateur par défaut (l'application ne lit pas son contenu)."""
+        import webbrowser
+        if cle in LIENS_AUTORISES:
+            webbrowser.open(LIENS_AUTORISES[cle])
 
     # ---------- Enregistreur ----------
     def demarrer(self):
@@ -207,6 +215,17 @@ class Api:
             c["augments"] = augments.pour_compo(c)   # déduits des descriptions officielles (pas de stats)
         if donnees:
             placement.pour_compos(donnees.get("compos", []))   # placement conseillé, calculé (l'API n'en donne pas)
+            perso = _lire_json(PLACEMENTS_PERSO) or {}
+            for c in donnees.get("compos", []):   # vos placements (glisser-déposer) remplacent le calcul
+                mien = perso.get(c["nom"], {})
+                if mien.get("Plateau final"):
+                    c["placement"], c["placement_perso"] = mien["Plateau final"], True
+                for e in c.get("niveaux") or []:
+                    if mien.get(f"Niveau {e['niveau']}"):
+                        e["placement"], e["placement_perso"] = mien[f"Niveau {e['niveau']}"], True
+                    elif mien.get("Plateau final"):
+                        # Un seul placement à faire : les niveaux reprennent les cases du plateau final.
+                        e["placement"] = placement.depuis_final(e["placement"], mien["Plateau final"])
         return {"donnees": donnees, "descriptions": DESCRIPTION,
                 "fenetres": {k: list(v) for k, v in FENETRE_ROLL.items()},
                 "reperes": {k: {str(n): s for n, s in v.items()} for k, v in REPERES_NIVEAUX.items()}}
@@ -218,6 +237,19 @@ class Api:
                               for k, v in sorted(_donnees_champions()["champions"].items(),
                                                  key=lambda x: (x[1]["cout"], x[1]["nom"]))],
                 "deblocages": deblocages()}
+
+    def enregistrer_placement(self, compo, etape, cases):
+        """Votre placement pour une étape d'une compo (None ou [] : retour au placement calculé)."""
+        perso = _lire_json(PLACEMENTS_PERSO) or {}
+        if cases:
+            perso.setdefault(compo, {})[etape] = [
+                {k: x[k] for k in ("id", "nom", "rangee", "colonne", "role") if k in x} for x in cases]
+        else:
+            perso.get(compo, {}).pop(etape, None)
+            if compo in perso and not perso[compo]:
+                del perso[compo]
+        PLACEMENTS_PERSO.write_text(json.dumps(perso, ensure_ascii=False, indent=1), encoding="utf-8")
+        return True
 
     def recettes(self):
         """{nom français de l'objet: [composants en français]} pour la page Préparer."""

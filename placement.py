@@ -1,19 +1,22 @@
 """
 Placement conseillé des unités d'une compo (plateau de 4 rangées x 7 cases).
 
-L'API Riot ne donne pas la position des unités : le placement est donc calculé, avec deux données réelles.
+L'API Riot ne donne pas la position des unités : le placement est donc calculé, avec trois données réelles.
 1. La portée de chaque champion (corps à corps ou distance) : donnée officielle de League of Legends
    (Data Dragon, champion.json), corrigée à la main pour les champions qui diffèrent dans TFT
    ou n'existent pas dans LoL (PORTEES_TFT).
-2. Le rôle de chaque unité : d'après les objets que lui mettent les meilleurs joueurs dans toutes les compos
-   de la méta (objets de tank -> devant ; objets de dégâts -> carry).
+2. Les stats officielles de chaque objet (armure, résistance magique, PV, AD, AP, vitesse d'attaque...),
+   tirées des fichiers du jeu publiés par CommunityDragon : objet de tank, de dégâts ou de combattant.
+3. Le rôle de chaque unité : d'après les objets que lui mettent les meilleurs joueurs dans toutes les compos.
 
-Règles de placement (celles qu'on apprend en jouant) :
-- le carry à distance dans un coin de la dernière rangée, les autres unités à distance à côté de lui ;
-- les tanks en première rangée, devant le carry d'abord ;
-- les carrys au corps à corps en 2e rangée, derrière les tanks, du côté du carry.
+Règles de placement :
+- le carry à distance dans le coin de la dernière rangée, et les 3 cases autour de lui occupées
+  (un garde du corps au contact + des unités à distance) : un assassin qui saute dans le dos de l'équipe
+  ne peut pas se poser à côté du carry et doit d'abord passer par ces unités ;
+- les tanks en première rangée, en commençant par le côté du carry ;
+- les combattants (objets mixtes) et les carrys au corps à corps en 2e rangée, derrière les tanks.
 
-Usage : python placement.py   (télécharge les portées dans donnees/portees.json et affiche un exemple)
+Usage : python placement.py   (télécharge les données si besoin et affiche un exemple)
 """
 
 import json
@@ -31,17 +34,17 @@ PORTEES_TFT = {"Kayle": True, "Alune": True, "Smeech": False, "Kobuko": False, "
                "Baron Nashor": False}
 DISTANCE_LOL = 300   # au-delà de cette portée d'attaque (LoL), le champion est considéré à distance
 
-OBJETS_TANK = {"Armure roncière", "Griffe de dragon", "Linceul de la congruence", "Lithoplastron de gargouille",
-               "Vœu du protecteur", "Visage spirituel", "Cœur intrépide", "Cape solaire", "Armure de Warmog",
-               "Casque adaptatif"}
-OBJETS_NEUTRES = {"Gants de voleur", "Couronne de la reine", "Détermination du titan", "Mercure"}
+OBJETS_STATS = ICI / "donnees" / "objets_stats.json"
+CDRAGON = "https://raw.communitydragon.org/latest/cdragon/tft/fr_fr.json"
 
 RANGEES, COLONNES = 4, 7
 # Rangée 0 = première ligne (vers l'adversaire), rangée 3 = dernière ligne. Le carry est à gauche (colonne 0).
-CASES_DISTANCE = [(3, 0), (3, 1), (2, 0), (3, 2), (3, 6), (3, 5), (2, 1), (3, 3), (3, 4), (2, 6), (2, 5), (2, 2)]
-CASES_TANK = [(0, 1), (0, 2), (0, 0), (0, 3), (0, 4), (0, 5), (0, 6)]
-CASES_CORPS_A_CORPS = [(1, 1), (1, 2), (1, 0), (1, 3), (1, 5), (1, 4), (1, 6)]
-
+# Les rangées 1 et 3 sont décalées d'une demi-case vers la droite : les voisines de (3, 0) sont (3, 1), (2, 0) et (2, 1).
+COIN = (3, 0)
+AUTOUR_DU_COIN = [(3, 1), (2, 0), (2, 1)]
+CASES_DISTANCE = [(3, 1), (2, 0), (3, 2), (2, 2), (3, 3), (2, 3), (3, 4), (3, 5), (3, 6), (2, 4), (2, 5), (2, 6)]
+CASES_TANK = [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 6)]
+CASES_COMBATTANT = [(1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6)]
 
 def portees() -> dict:
     """{nom français: True si à distance}. Téléchargé une fois depuis Data Dragon (même version que les champions)."""
@@ -55,18 +58,41 @@ def portees() -> dict:
     return d
 
 
-def roles(compos: list) -> dict:
-    """{id: {"tank": n, "degats": n}} : objets habituels de chaque champion dans toutes les compos de la méta."""
-    sortie = defaultdict(lambda: {"tank": 0, "degats": 0})
+def objets_stats() -> dict:
+    """{nom français de l'objet: "tank" | "degats" | "combattant"} d'après ses stats officielles. Mis en cache."""
+    if OBJETS_STATS.exists():
+        return json.loads(OBJETS_STATS.read_text(encoding="utf-8"))
+    import re
+    items = requests.get(CDRAGON, timeout=180).json()["items"]
+    sortie = {}
+    for i in items:
+        e = i.get("effects") or {}
+        if not (i.get("name") and re.match(r"TFT_Item_[A-Za-z]+$", i.get("apiName", "")) and e) or i["name"] in sortie:
+            continue
+        g = lambda k: float(e.get(k) or 0)   # noqa: E731
+        ad = g("AD") * 100 if g("AD") < 1 else g("AD")   # AD en part (0,15 = 15 %) ou en points
+        tank = (g("Armor") + g("MagicResist") + g("Health") / 10 + g("BonusPercentHP") * 100
+                + g("ShieldHealthPercent") + g("PercentHealthShield") * 50 + g("FrontlineResists"))
+        degats = ad + g("AP") + g("AS") + g("CritChance") + g("DamageAmp") * 100 + g("BonusDamage") * 100
+        if tank >= 25 and tank >= 2 * degats:
+            sortie[i["name"]] = "tank"
+        elif degats >= 2 * tank:
+            sortie[i["name"]] = "degats"
+        else:
+            sortie[i["name"]] = "combattant"
+    OBJETS_STATS.write_text(json.dumps(sortie, ensure_ascii=False, indent=0), encoding="utf-8")
+    return sortie
+
+
+def roles(compos: list, categories: dict) -> dict:
+    """{id: {"tank": n, "degats": n, "combattant": n}} : objets habituels de chaque champion dans toutes les compos."""
+    sortie = defaultdict(lambda: {"tank": 0, "degats": 0, "combattant": 0})
     for c in compos:
         for u in c.get("plateau", []):
             for o in u.get("objets", []):
-                if o in OBJETS_TANK:
-                    sortie[u["id"]]["tank"] += 1
-                elif o not in OBJETS_NEUTRES:
-                    sortie[u["id"]]["degats"] += 1
+                if o in categories:
+                    sortie[u["id"]][categories[o]] += 1
     return dict(sortie)
-
 
 def _a_distance(u: dict, distances: dict) -> bool:
     if u["nom"] in PORTEES_TFT:
@@ -76,7 +102,7 @@ def _a_distance(u: dict, distances: dict) -> bool:
 
 def placer(unites: list, roles_: dict, distances: dict, carrys=()) -> list:
     """[{id, nom, rangee, colonne, role}] pour les unités d'un plateau.
-    carrys : ids des carrys de la compo (ils prennent le coin, même sur les plateaux des premiers niveaux)."""
+    carrys : ids des carrys de la compo (ils gardent leur place, même sur les plateaux des premiers niveaux)."""
     libres = {(r, c) for r in range(RANGEES) for c in range(COLONNES)}
     sortie = []
 
@@ -85,32 +111,76 @@ def placer(unites: list, roles_: dict, distances: dict, carrys=()) -> list:
         libres.discard(case)
         sortie.append({"id": u["id"], "nom": u["nom"], "rangee": case[0], "colonne": case[1], "role": role})
 
-    infos = []
-    for u in unites:
-        r = roles_.get(u["id"], {"tank": 0, "degats": 0})
+    ordre_carrys = list(carrys)
+    groupes = defaultdict(list)
+    for u in sorted(unites, key=lambda u: ordre_carrys.index(u["id"]) if u["id"] in ordre_carrys
+                    else (len(ordre_carrys) if u.get("carry") else 99)):
+        r = roles_.get(u["id"], {"tank": 0, "degats": 0, "combattant": 0})
         distance = _a_distance(u, distances)
-        principal = u.get("carry") or u["id"] in carrys
-        tank = r["tank"] > r["degats"] and not principal
-        carry = principal or (r["degats"] > r["tank"] and r["degats"] >= 2)
-        infos.append((u, distance, tank, carry))
-    infos.sort(key=lambda x: not (x[0].get("carry") or x[0]["id"] in carrys))   # carrys de la compo d'abord
-    # Les objets de tank l'emportent sur la portée (Swain, Thresh : à distance dans LoL, tanks dans TFT).
-    # Ordre : carrys à distance (le premier carry de la compo dans le coin), autres unités à distance,
-    # tanks devant, carrys au corps à corps derrière eux.
-    for u, distance, tank, carry in infos:
-        if distance and carry and not tank:
-            poser(u, CASES_DISTANCE, "carry")
-    for u, distance, tank, carry in infos:
-        if distance and not carry and not tank:
-            poser(u, CASES_DISTANCE, "soutien")
-    for u, distance, tank, carry in infos:
-        if tank or (not distance and not carry):
-            poser(u, CASES_TANK + CASES_CORPS_A_CORPS, "tank")
-    for u, distance, tank, carry in infos:
-        if not distance and carry and not tank:
-            poser(u, CASES_CORPS_A_CORPS + CASES_TANK, "carry")
+        if u.get("carry") or u["id"] in carrys:
+            groupes["carry_distance" if distance else "carry_cac"].append(u)
+        elif r["tank"] > r["degats"] + r["combattant"]:
+            groupes["tank"].append(u)
+        elif distance:
+            groupes["soutien"].append(u)
+        elif r["combattant"] + r["degats"] > 0:
+            groupes["combattant"].append(u)
+        else:
+            groupes["tank"].append(u)   # corps à corps sans objet de dégâts : devant
+    devant = groupes["tank"] + groupes["combattant"]
+    # Les unités à distance qui font le plus de dégâts d'abord (la meilleure prend le coin protégé
+    # quand les carrys de la compo sont au corps à corps).
+    groupes["soutien"].sort(key=lambda u: -roles_.get(u["id"], {}).get("degats", 0))
+    protege = groupes["carry_distance"][:1] or [u for u in groupes["soutien"][:1]
+                                                if roles_.get(u["id"], {}).get("degats", 0) >= 2]
+    if protege:
+        principal = protege[0]
+        autres = groupes["carry_distance"][1:]
+        if principal in groupes["soutien"]:
+            groupes["soutien"].remove(principal)
+        poser(principal, [COIN], "carry" if principal in groupes["carry_distance"] else "soutien")
+        for u in autres + groupes["soutien"]:
+            poser(u, CASES_DISTANCE, "carry" if u in autres else "soutien")
+        # Garde du corps : une unité solide au contact du carry, pour bloquer les assassins.
+        if (2, 1) in libres and len(devant) >= 3:
+            garde = (groupes["combattant"] or groupes["tank"])[0]
+            devant.remove(garde)
+            poser(garde, [(2, 1)], "garde")
+        # Cases autour du carry encore vides : on les bouche si l'équipe a assez d'unités devant.
+        for case in AUTOUR_DU_COIN:
+            if case in libres and len(devant) >= 4:
+                poser(devant.pop(), [case], "garde")
+    else:
+        for u in groupes["soutien"]:
+            poser(u, [COIN] + CASES_DISTANCE, "soutien")
+    for u in devant:
+        if u in groupes["tank"]:
+            poser(u, CASES_TANK + CASES_COMBATTANT, "tank")
+    for u in groupes["carry_cac"]:
+        poser(u, CASES_COMBATTANT + CASES_TANK, "carry")
+    for u in devant:
+        if u in groupes["combattant"]:
+            poser(u, CASES_COMBATTANT + CASES_TANK, "combattant")
     ordre = {u["id"]: i for i, u in enumerate(unites)}
     sortie.sort(key=lambda x: ordre.get(x["id"], 99))
+    return sortie
+
+def depuis_final(calcule: list, final: list) -> list:
+    """Plateau d'un niveau d'après votre plateau final : chaque unité déjà placée au final garde sa case ;
+    les autres gardent leur case calculée si elle est libre, sinon la case libre la plus proche."""
+    cases_final = {x["id"]: (x["rangee"], x["colonne"]) for x in final}
+    prises = {cases_final[x["id"]] for x in calcule if x["id"] in cases_final}
+    sortie = []
+    for x in calcule:
+        if x["id"] in cases_final:
+            r, c = cases_final[x["id"]]
+        else:
+            r, c = x["rangee"], x["colonne"]
+            if (r, c) in prises:
+                libres = [(a, b) for a in range(RANGEES) for b in range(COLONNES) if (a, b) not in prises]
+                r, c = min(libres, key=lambda k: (abs(k[0] - r) + abs(k[1] - c), k))
+            prises.add((r, c))
+        sortie.append({**x, "rangee": r, "colonne": c})
     return sortie
 
 
@@ -120,7 +190,11 @@ def pour_compos(compos: list) -> None:
         distances = portees()
     except Exception:
         distances = {}
-    roles_ = roles(compos)
+    try:
+        categories = objets_stats()
+    except Exception:
+        categories = {}
+    roles_ = roles(compos, categories)
     for c in compos:
         carrys = set(c.get("carrys_ids") or [])
         if c.get("plateau"):

@@ -309,9 +309,37 @@ const app = {
 
   voirPlacement(cle, i) {
     const p = (this.placements || {})[cle];
-    if (!p || !p[i]) return;
-    document.querySelectorAll(`[data-placement="${cle}"] .filtre`).forEach((b, j) => b.classList.toggle("actif", j === i));
-    $(`#placement-${cle}`).innerHTML = plateauHexHtml(p[i].placement, p[i].unites);
+    if (!p || !p.etapes[i]) return;
+    p.i = i;
+    document.querySelectorAll(`[data-placement="${cle}"] .etapes-placement .filtre`).forEach((b, j) => b.classList.toggle("actif", j === i));
+    $(`#placement-${cle}`).innerHTML = plateauHexHtml(cle);
+  },
+
+  // Glisser-déposer d'une unité sur le plateau : échange avec l'unité de la case visée, puis enregistrement.
+  glisser(ev, id) { ev.dataTransfer.setData("text/plain", id); ev.dataTransfer.effectAllowed = "move"; },
+  async deposer(ev, cle, r, c) {
+    ev.preventDefault();
+    const p = this.placements[cle], e = p.etapes[p.i];
+    const id = ev.dataTransfer.getData("text/plain");
+    const u = e.placement.find((x) => x.id === id);
+    if (!u || (u.rangee === r && u.colonne === c)) return;
+    const autre = e.placement.find((x) => x.rangee === r && x.colonne === c);
+    if (autre) { autre.rangee = u.rangee; autre.colonne = u.colonne; }
+    u.rangee = r; u.colonne = c;
+    e.perso = true;
+    if (e.objet) e.objet.placement_perso = true;
+    $(`#placement-${cle}`).innerHTML = plateauHexHtml(cle);
+    await this.api.enregistrer_placement(p.compo, e.titre, e.placement);
+    this.compos = null;   // au prochain chargement, les niveaux reprennent le plateau final
+  },
+  async reinitialiserPlacement(cle) {
+    const p = this.placements[cle], e = p.etapes[p.i];
+    await this.api.enregistrer_placement(p.compo, e.titre, null);
+    this.compos = null;
+    const c = await this.chargerCompos();
+    const neuve = c.donnees.compos.find((x) => x.nom === p.compo);
+    if (cle === "preparer") return this.chargerPreparer(p.compo);
+    if (neuve) { this.fiches.push(neuve); this.ouvrirFiche(this.fiches.length - 1); this.voirPlacement(cle, p.i); }
   },
 
   async choisirAugment(i) {
@@ -972,37 +1000,48 @@ function partiesHtml(parties) {
 }
 
 
-/* Placement conseillé : plateau de 4 rangées x 7 cases hexagonales, pour chaque niveau et le plateau final. */
+/* Placement : plateau de 4 rangées x 7 cases, pour chaque niveau et le plateau final.
+   Les unités se déplacent par glisser-déposer ; votre placement est enregistré pour la compo. */
 function placementHtml(c, cle) {
   const etapes = (c.niveaux || []).filter((e) => e.placement && e.placement.length)
-    .map((e) => ({ titre: "Niveau " + e.niveau, placement: e.placement, unites: e.unites }));
-  if (c.placement && c.placement.length) etapes.push({ titre: "Plateau final", placement: c.placement, unites: c.plateau });
+    .map((e) => ({ titre: "Niveau " + e.niveau, placement: e.placement, unites: e.unites, perso: !!e.placement_perso, objet: e }));
+  if (c.placement && c.placement.length) etapes.push({ titre: "Plateau final", placement: c.placement, unites: c.plateau, perso: !!c.placement_perso, objet: c });
   if (!etapes.length) return "";
-  (app.placements = app.placements || {})[cle] = etapes;
   const i = etapes.length - 1;
+  (app.placements = app.placements || {})[cle] = { compo: c.nom, etapes, i };
   return `<div class="placement" data-placement="${cle}">
-    <div class="filtres" style="margin-bottom:12px">${etapes.map((e, j) => `<button class="filtre ${j === i ? "actif" : ""}" onclick="app.voirPlacement('${cle}', ${j})">${esc(e.titre)}</button>`).join("")}</div>
-    <div class="placement-corps"><div id="placement-${cle}">${plateauHexHtml(etapes[i].placement, etapes[i].unites)}</div>
+    <div class="barre-placement">
+      <div class="filtres etapes-placement">${etapes.map((e, j) => `<button class="filtre ${j === i ? "actif" : ""}" onclick="app.voirPlacement('${cle}', ${j})">${esc(e.titre)}</button>`).join("")}</div>
+      <button class="btn-secondaire" onclick="app.api.ouvrir_lien('blitz')" title="Ouvre la page des compos de Blitz.gg dans votre navigateur">Voir les placements sur Blitz.gg ↗</button>
+    </div>
+    <div class="placement-corps"><div id="placement-${cle}">${plateauHexHtml(cle)}</div>
       <div class="placement-legende">
-        <div><i class="role-tank"></i>Tanks devant, face à l'adversaire</div>
-        <div><i class="role-carry"></i>Carrys : à distance dans le coin, au corps à corps derrière les tanks</div>
-        <div><i class="role-soutien"></i>Autres unités à distance, à côté du carry</div>
-        <p class="discret petit">Placement calculé par tft-record (l'API Riot ne donne pas les positions) : rôle d'après les objets
-          des meilleurs joueurs, portée d'après les données officielles. Adaptez-le aux plateaux adverses : mettez votre carry
-          du côté opposé à leur carry ou à leurs assassins.</p></div></div></div>`;
+        <p style="margin-top:0"><b style="color:var(--or-clair)">Glissez-déposez les unités</b> pour reproduire un placement
+          (par exemple celui de Blitz.gg) : il est enregistré pour cette compo. Placez le <b>plateau final</b> :
+          les niveaux précédents reprennent les mêmes cases pour les unités qu'ils ont en commun.</p>
+        <div><i class="role-carry"></i>Carry</div>
+        <div><i class="role-garde"></i>Garde du corps (au contact du carry)</div>
+        <div><i class="role-soutien"></i>Unités à distance</div>
+        <div><i class="role-tank"></i>Tanks</div>
+        <div><i class="role-combattant"></i>Combattants et carrys au corps à corps</div>
+        <p class="discret petit">Sans placement enregistré, tft-record en calcule un (l'API Riot ne donne pas les positions) :
+          carry dans le coin, entouré par vos unités contre les assassins, tanks devant.</p></div></div></div>`;
 }
 
-function plateauHexHtml(placement, unites) {
+function plateauHexHtml(cle) {
+  const p = app.placements[cle], e = p.etapes[p.i];
   const par = {};
-  placement.forEach((p) => { par[p.rangee + "," + p.colonne] = p; });
-  const info = Object.fromEntries((unites || []).map((u) => [u.id, u]));
-  let html = `<div class="plateau-hex"><div class="plateau-sens">▲ adversaire</div>`;
+  e.placement.forEach((x) => { par[x.rangee + "," + x.colonne] = x; });
+  const info = Object.fromEntries((e.unites || []).map((u) => [u.id, u]));
+  let html = `<div class="plateau-hex"><div class="plateau-sens">▲ adversaire
+    <span class="etat-placement">${e.perso ? `· votre placement <a onclick="app.reinitialiserPlacement('${cle}')">revenir au calcul</a>` : "· placement calculé"}</span></div>`;
   for (let r = 0; r < 4; r++) {
     html += `<div class="rangee-hex ${r % 2 ? "decalee" : ""}">`;
     for (let col = 0; col < 7; col++) {
-      const p = par[r + "," + col];
-      const u = p && { ...(info[p.id] || {}), id: p.id, nom: p.nom };
-      html += `<div class="case-hex ${p ? "role-" + p.role : ""}" title="${p ? esc(p.nom) : ""}">${u ? champ(u, "petit") : ""}</div>`;
+      const x = par[r + "," + col];
+      const u = x && { ...(info[x.id] || {}), id: x.id, nom: x.nom };
+      html += `<div class="case-hex ${x ? "role-" + x.role : ""}" ondragover="event.preventDefault()" ondrop="app.deposer(event, '${cle}', ${r}, ${col})"
+        title="${x ? esc(x.nom) : ""}">${u ? `<div class="unite-placee" draggable="true" ondragstart="app.glisser(event, '${x.id}')">${champ(u, "petit")}</div>` : ""}</div>`;
     }
     html += `</div>`;
   }

@@ -3,6 +3,7 @@ cle_riot.txt
 joueur.txt
 donnees/profil.json
 donnees/resumes/
+donnees/placements_perso.json
 
 # Enregistrements des parties (captures d'écran) et cache de l'API Riot
 parties/

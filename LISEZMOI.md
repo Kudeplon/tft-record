@@ -24,8 +24,13 @@ L'enregistreur démarre avec l'application ; laissez-la ouverte (vous pouvez la 
 - **Méta** : les compos du moment par style (Hyper roll, Reroll, Fast 8, Fast 9, Fast 10), avec leurs 3 augments les plus adaptés.
   Une recherche classe les compos du plus haut au plus bas taux de victoire (1re place).
 - **Placement** (fiche compo de la Méta et page Préparer) : où poser vos unités, pour chaque niveau et le plateau final.
-  L'API Riot ne donne pas les positions : le placement est calculé (rôle d'après les objets des meilleurs joueurs,
-  portée d'après les données officielles de Riot dans `donnees/portees.json`, corrigées dans `placement.py` pour TFT).
+  L'API Riot ne donne pas les positions : le placement est calculé. Le rôle de chaque unité vient des objets des meilleurs
+  joueurs, classés d'après leurs stats officielles (fichiers du jeu via CommunityDragon, `donnees/objets_stats.json`) ;
+  la portée vient des données officielles de Riot (`donnees/portees.json`, corrigées dans `placement.py` pour TFT).
+  Le plateau est modifiable par glisser-déposer (par exemple pour reproduire un placement vu sur Blitz.gg, bouton dans la fiche) :
+  votre placement est enregistré pour la compo (`donnees/placements_perso.json`, non versionné). Placez le plateau final :
+  les niveaux précédents reprennent les mêmes cases. « revenir au calcul » efface votre placement.
+  Le carry est dans le coin, les 3 cases autour de lui occupées (garde du corps + unités à distance) contre les assassins.
 - **Historique** : vos parties enregistrées, rangées par type, avec la place, le style, une note par domaine et l'axe de progrès. L'onglet « Classées et normales » indique le type de chaque partie ;
   l'onglet « Double Up » montre vos parties en duo et les compos jouées par vous et votre partenaire.
 - **Profil** : statistiques de vos parties classées (par défaut), normales ou Double Up (place d'équipe, top 2, partenaires).
