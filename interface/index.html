@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>tft-record</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Animation d'ouverture -->
+<div id="intro">
+  <div class="intro-logo"><img src="logo.png" alt=""></div>
+  <div class="intro-nom">TFT<span>·</span>RECORD</div>
+</div>
+
+<!-- Barre du haut (sert aussi à déplacer la fenêtre) -->
+<header class="barre pywebview-drag-region">
+  <img class="barre-logo" src="logo.png" alt="">
+  <div class="barre-nom">TFT<span>·</span>RECORD</div>
+  <div class="barre-etat" id="barre-etat"><i></i><span>…</span></div>
+  <div class="barre-espace"></div>
+  <button class="barre-btn" title="Réduire" onclick="pywebview.api.reduire()">
+    <svg viewBox="0 0 12 12"><path d="M2 6.5h8" /></svg></button>
+  <button class="barre-btn fermer" title="Fermer" onclick="pywebview.api.fermer()">
+    <svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg></button>
+</header>
+
+<div class="corps">
+  <!-- Navigation -->
+  <nav class="nav">
+    <a data-page="accueil" class="actif"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.6v8.8L12 21l-8-4.6V7.6z"/><circle cx="12" cy="12" r="3"/></svg>Accueil</a>
+    <a data-page="preparer"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>Préparer</a>
+    <a data-page="meta"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.7 1.5 7L12 17.4 5.7 21l1.5-7L2 9.3l7-.8z"/></svg>Méta</a>
+    <a data-page="analyse"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Analyse</a>
+    <a data-page="historique"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Historique</a>
+    <a data-page="profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profil</a>
+    <a data-page="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Réglages</a>
+    <div class="nav-bas">
+      <div class="nav-note">Analyse après partie uniquement.<br>Rien ne s'affiche en jeu.</div>
+    </div>
+  </nav>
+
+  <main>
+    <!-- ACCUEIL -->
+    <section id="page-accueil" class="page visible">
+      <div class="hero">
+        <div class="hero-anneau" id="hero-anneau">
+          <div class="hex-grand"><img src="logo.png" alt=""></div>
+        </div>
+        <div class="hero-texte">
+          <div class="surtitre">Enregistreur</div>
+          <h1 id="hero-titre">…</h1>
+          <p id="hero-detail" class="discret"></p>
+          <div class="hero-actions">
+            <button class="btn-principal" id="btn-enregistreur" onclick="app.basculerEnregistreur()">Démarrer l'enregistrement</button>
+            <button class="btn-secondaire" onclick="pywebview.api.ouvrir_dossier()">Ouvrir le dossier</button>
+          </div>
+        </div>
+      </div>
+      <div class="grille-accueil">
+        <div class="carte" id="carte-derniere"></div>
+        <div class="carte" id="carte-meta"></div>
+      </div>
+      <div class="carte journal">
+        <h3>Journal</h3>
+        <div id="journal" class="journal-lignes"></div>
+      </div>
+    </section>
+
+    <!-- HISTORIQUE -->
+    <section id="page-historique" class="page">
+      <div class="entete-page">
+        <div><div class="surtitre">Vos parties</div><h2>Historique</h2></div>
+        <p class="discret">Les parties de plus de 7 jours sont supprimées automatiquement (15 parties au maximum).</p>
+      </div>
+      <div id="liste-parties" class="liste-parties"></div>
+    </section>
+
+    <!-- ANALYSE -->
+    <section id="page-analyse" class="page">
+      <div id="analyse"></div>
+    </section>
+
+    <!-- MÉTA -->
+    <section id="page-meta" class="page">
+      <div class="entete-page">
+        <div><div class="surtitre">Statistiques API Riot</div><h2>Méta du moment</h2></div>
+        <div class="entete-actions">
+          <span id="meta-source" class="discret"></span>
+          <button class="btn-secondaire" id="btn-maj-stats" onclick="app.majStats()">Mettre à jour les stats</button>
+        </div>
+      </div>
+      <div id="meta-progression" class="progression-stats cache"></div>
+      <div id="filtres-styles" class="filtres"></div>
+      <div id="style-description" class="style-description"></div>
+      <div id="table-meta"></div>
+    </section>
+
+    <!-- PRÉPARER -->
+    <section id="page-preparer" class="page">
+      <div class="entete-page">
+        <div><div class="surtitre">Avant de lancer une partie</div><h2>Préparer ma partie</h2></div>
+        <div class="entete-actions"><select id="choix-compo" onchange="app.chargerPreparer(this.value)"></select></div>
+      </div>
+      <div id="preparer"></div>
+    </section>
+
+    <!-- PROFIL -->
+    <section id="page-profil" class="page">
+      <div class="entete-page">
+        <div><div class="surtitre" id="profil-joueur">Votre profil</div><h2>Profil</h2></div>
+        <div class="entete-actions">
+          <span id="profil-maj" class="discret"></span>
+          <button class="btn-secondaire" id="btn-maj-profil" onclick="app.majProfil()">Mettre à jour mes parties</button>
+        </div>
+      </div>
+      <div id="profil"></div>
+    </section>
+
+    <!-- RÉGLAGES -->
+    <section id="page-reglages" class="page">
+      <div class="entete-page"><div><div class="surtitre">tft-record</div><h2>Réglages</h2></div></div>
+      <div class="grille-reglages">
+        <div class="carte">
+          <h3>Compte Riot</h3>
+          <label>Riot ID<input id="r-riotid" placeholder="Pseudo#TAG"></label>
+          <label>Clé API Riot <span id="r-cle-etat" class="discret"></span>
+            <input id="r-cle" type="password" placeholder="Coller une nouvelle clé pour la remplacer" autocomplete="off"></label>
+          <p class="discret petit">Une clé de développement expire toutes les 24 h : régénérez-la sur developer.riotgames.com.
+            Elle reste sur votre PC (cle_riot.txt) et n'est jamais affichée.</p>
+          <button class="btn-principal petit" onclick="app.enregistrerReglages()">Enregistrer</button>
+          <span id="r-message" class="discret"></span>
+        </div>
+        <div class="carte">
+          <h3>Enregistrement</h3>
+          <div id="r-infos" class="infos"></div>
+          <p class="discret petit">Ces valeurs se changent en haut du fichier enregistreur.py.</p>
+          <button class="btn-secondaire" onclick="pywebview.api.ouvrir_dossier()">Ouvrir le dossier de tft-record</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Fiche d'une compo -->
+<div id="fiche" class="fiche-fond cache" onclick="if (event.target === this) app.fermerFiche()">
+  <div class="fiche carte" id="fiche-contenu"></div>
+</div>
+
+<!-- Capture en grand -->
+<div id="loupe" class="loupe cache" onclick="this.classList.add('cache')"><img id="loupe-img" alt=""></div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,433 @@
+{
+ "version": "16.23.1",
+ "champions": {
+  "DA_19_Ahri": {
+   "nom": "Ahri",
+   "cout": 4
+  },
+  "DA_Akali_TrueDamage19": {
+   "nom": "Akali",
+   "cout": 5
+  },
+  "DA_AkaliKDA19": {
+   "nom": "Akali",
+   "cout": 5
+  },
+  "DA_Alistar19": {
+   "nom": "Alistar",
+   "cout": 4
+  },
+  "DA_Alune19": {
+   "nom": "Alune",
+   "cout": 4
+  },
+  "DA_Amumu19": {
+   "nom": "Amumu",
+   "cout": 3
+  },
+  "DA_Annie19": {
+   "nom": "Annie",
+   "cout": 2
+  },
+  "DA_Aphelios19": {
+   "nom": "Aphelios",
+   "cout": 5
+  },
+  "DA_Ashe19": {
+   "nom": "Ashe",
+   "cout": 2
+  },
+  "DA_Aurora19": {
+   "nom": "Aurora",
+   "cout": 4
+  },
+  "DA_Bard19": {
+   "nom": "Bard",
+   "cout": 3
+  },
+  "DA_BaronNashor19": {
+   "nom": "Baron Nashor",
+   "cout": 7
+  },
+  "DA_Braum19": {
+   "nom": "Braum",
+   "cout": 3
+  },
+  "DA_Briar19": {
+   "nom": "Briar",
+   "cout": 3
+  },
+  "DA_Camille19": {
+   "nom": "Camille",
+   "cout": 2
+  },
+  "DA_Draven19": {
+   "nom": "Draven",
+   "cout": 3
+  },
+  "DA_DrMundo19": {
+   "nom": "Dr. Mundo",
+   "cout": 5
+  },
+  "DA_Ekko19": {
+   "nom": "Ekko",
+   "cout": 3
+  },
+  "DA_Elise19": {
+   "nom": "Elise",
+   "cout": 1
+  },
+  "DA_Evelynn19": {
+   "nom": "Evelynn",
+   "cout": 3
+  },
+  "DA_Ezreal19": {
+   "nom": "Ezreal",
+   "cout": 2
+  },
+  "DA_Galio19": {
+   "nom": "Galio",
+   "cout": 3
+  },
+  "DA_Garen19": {
+   "nom": "Garen",
+   "cout": 4
+  },
+  "DA_Gnar19": {
+   "nom": "Gnar",
+   "cout": 1
+  },
+  "DA_Gragas19": {
+   "nom": "Gragas",
+   "cout": 2
+  },
+  "DA_Graves19": {
+   "nom": "Graves",
+   "cout": 4
+  },
+  "DA_Gwen19": {
+   "nom": "Gwen",
+   "cout": 5
+  },
+  "DA_Illaoi19": {
+   "nom": "Illaoi",
+   "cout": 2
+  },
+  "DA_Janna19": {
+   "nom": "Janna",
+   "cout": 5
+  },
+  "DA_Jax19": {
+   "nom": "Jax",
+   "cout": 2
+  },
+  "DA_Jhin19": {
+   "nom": "Jhin",
+   "cout": 4
+  },
+  "DA_Jinx19": {
+   "nom": "Jinx",
+   "cout": 4
+  },
+  "DA_Kaisa19": {
+   "nom": "Kai'Sa",
+   "cout": 3
+  },
+  "DA_Karthus19": {
+   "nom": "Karthus",
+   "cout": 2
+  },
+  "DA_Katarina19": {
+   "nom": "Katarina",
+   "cout": 1
+  },
+  "DA_Kayle19": {
+   "nom": "Kayle",
+   "cout": 4
+  },
+  "DA_Kayn19": {
+   "nom": "Kayn",
+   "cout": 1
+  },
+  "DA_Kennen19": {
+   "nom": "Kennen",
+   "cout": 1
+  },
+  "DA_Kobuko19": {
+   "nom": "Kobuko",
+   "cout": 1
+  },
+  "DA_KSante19": {
+   "nom": "K'Santé",
+   "cout": 3
+  },
+  "DA_LeeSin19": {
+   "nom": "Lee Sin",
+   "cout": 5
+  },
+  "DA_Leona19": {
+   "nom": "Leona",
+   "cout": 4
+  },
+  "DA_Lillia19": {
+   "nom": "Lillia",
+   "cout": 1
+  },
+  "DA_Locke19": {
+   "nom": "Locke",
+   "cout": 4
+  },
+  "DA_Lucian19": {
+   "nom": "Lucian",
+   "cout": 2
+  },
+  "DA_Lulu19": {
+   "nom": "Lulu",
+   "cout": 2
+  },
+  "DA_Lux19": {
+   "nom": "Lux",
+   "cout": 2
+  },
+  "DA_Malzahar19": {
+   "nom": "Malzahar",
+   "cout": 3
+  },
+  "DA_Mel19": {
+   "nom": "Mel",
+   "cout": 4
+  },
+  "DA_MissFortune19": {
+   "nom": "Miss Fortune",
+   "cout": 5
+  },
+  "DA_Mordekaiser19": {
+   "nom": "Mordekaiser",
+   "cout": 5
+  },
+  "DA_Nasus19": {
+   "nom": "Nasus",
+   "cout": 2
+  },
+  "DA_Neeko19": {
+   "nom": "Neeko",
+   "cout": 1
+  },
+  "DA_Nidalee19": {
+   "nom": "Nidalee",
+   "cout": 5
+  },
+  "DA_Nunu19": {
+   "nom": "Nunu et Willump",
+   "cout": 5
+  },
+  "DA_Olaf19": {
+   "nom": "Olaf",
+   "cout": 1
+  },
+  "DA_Pyke19": {
+   "nom": "Pyke",
+   "cout": 5
+  },
+  "DA_Qiyana19": {
+   "nom": "Qiyana",
+   "cout": 2
+  },
+  "DA_Rakan19": {
+   "nom": "Rakan",
+   "cout": 7
+  },
+  "DA_Rell19": {
+   "nom": "Rell",
+   "cout": 5
+  },
+  "DA_RenataGlasc19": {
+   "nom": "Renata Glasc",
+   "cout": 2
+  },
+  "DA_Renekton19": {
+   "nom": "Renekton",
+   "cout": 2
+  },
+  "DA_Samira19": {
+   "nom": "Samira",
+   "cout": 2
+  },
+  "DA_Senna19": {
+   "nom": "Senna",
+   "cout": 3
+  },
+  "DA_Seraphine19_Indie": {
+   "nom": "Séraphine",
+   "cout": 2
+  },
+  "DA_Sett19": {
+   "nom": "Sett",
+   "cout": 1
+  },
+  "DA_Shyvana19": {
+   "nom": "Shyvana",
+   "cout": 4
+  },
+  "DA_Smeech19": {
+   "nom": "Smeech",
+   "cout": 7
+  },
+  "DA_Sona19": {
+   "nom": "Sona",
+   "cout": 7
+  },
+  "DA_Swain19": {
+   "nom": "Swain",
+   "cout": 3
+  },
+  "DA_Syndra19": {
+   "nom": "Syndra",
+   "cout": 3
+  },
+  "DA_Taliyah19": {
+   "nom": "Taliyah",
+   "cout": 5
+  },
+  "DA_Taric19": {
+   "nom": "Taric",
+   "cout": 1
+  },
+  "DA_Teemo19": {
+   "nom": "Teemo",
+   "cout": 5
+  },
+  "DA_Thresh19": {
+   "nom": "Thresh",
+   "cout": 4
+  },
+  "DA_Tibbers19": {
+   "nom": "Tibbers",
+   "cout": 3
+  },
+  "DA_Tristana19": {
+   "nom": "Tristana",
+   "cout": 2
+  },
+  "DA_TwistedFate19": {
+   "nom": "Twisted Fate",
+   "cout": 5
+  },
+  "DA_Varus19": {
+   "nom": "Varus",
+   "cout": 1
+  },
+  "DA_Vayne19": {
+   "nom": "Vayne",
+   "cout": 4
+  },
+  "DA_Vi19": {
+   "nom": "Vi",
+   "cout": 5
+  },
+  "DA_Viego19": {
+   "nom": "Viego",
+   "cout": 3
+  },
+  "DA_Vladimir19": {
+   "nom": "Vladimir",
+   "cout": 5
+  },
+  "DA_Wukong19": {
+   "nom": "Wukong",
+   "cout": 4
+  },
+  "DA_Xayah19": {
+   "nom": "Xayah",
+   "cout": 4
+  },
+  "DA_Yasuo19": {
+   "nom": "Yasuo",
+   "cout": 4
+  },
+  "DA_Yone19": {
+   "nom": "Yone",
+   "cout": 4
+  },
+  "DA_Yorick19": {
+   "nom": "Yorick",
+   "cout": 4
+  },
+  "DA_Yunara19": {
+   "nom": "Yunara",
+   "cout": 1
+  },
+  "DA_Yuumi19": {
+   "nom": "Yuumi",
+   "cout": 4
+  },
+  "DA_Zac19": {
+   "nom": "Zac",
+   "cout": 4
+  },
+  "DA_Zeri19": {
+   "nom": "Zeri",
+   "cout": 5
+  },
+  "DA_Ziggs19": {
+   "nom": "Ziggs",
+   "cout": 1
+  },
+  "DA_Zoe19": {
+   "nom": "Zoé",
+   "cout": 1
+  }
+ },
+ "traits": {
+  "Akali_TrueDamage": "Freestyle",
+  "Alistar": "Country",
+  "Amumu": "Emo",
+  "Arcanist": "Arcaniste",
+  "BaronNashor": "Un groupe monstre",
+  "Bodyguard": "Garde du corps",
+  "Choreographer": "Chorégraphe",
+  "Collab": "Collab",
+  "DemonVision": "Rock",
+  "DrMundo": "Magnat de la musique",
+  "EDM": "EDM",
+  "Encore": "Bis",
+  "Frontman": "Tête d'affiche",
+  "Garen": "Synthé",
+  "GlitterBomb": "Hyperpop",
+  "Gwen": "Cœur mélodique",
+  "Heartsteel": "HEARTSTEEL",
+  "Heavenscale": "Gu Feng",
+  "Hitmaker": "Hitmaker",
+  "Illbeats": "Illbeats",
+  "IonicSpark": "Ionic Spark",
+  "Janna": "Bénie par le vent",
+  "Jazz": "Jazz",
+  "Juggernaut": "Colosse",
+  "KDA": "K/DA",
+  "Malzahar": "Compositeur",
+  "Manager": "Manager",
+  "MissFortune": "8 bits",
+  "Mosher": "Bourreau",
+  "MysticInstrument": "Instrument mystique",
+  "Nidalee": "Mariachi",
+  "Nunu": "Disco",
+  "OceanSong": "Fête à la piscine",
+  "Pentakill": "Pentakill",
+  "Prodigy": "Prodige",
+  "Rakan": "Boys band",
+  "Rell": "Beat Master",
+  "Renegade": "Renégat",
+  "RnB": "R&B",
+  "Seraphine19_IndieTrait": "Indé",
+  "Seraphine19_RisingStarTrait": "Étoile montante",
+  "Seraphine19_SuperstarTrait": "Superstar",
+  "Sona": "Productrice",
+  "Swiftstriker": "Attaquant",
+  "Teemo": "Maître de la hype",
+  "Trickshot": "Tireur",
+  "TrueDamage": "True Damage",
+  "TwistedFate": "Tango",
+  "Virtuosos": "Classique",
+  "Zeri": "Gothique"
+ }
+}

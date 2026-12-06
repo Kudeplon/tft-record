@@ -1,0 +1,19 @@
+# Secrets et données personnelles : jamais publiés
+cle_riot.txt
+joueur.txt
+donnees/profil.json
+donnees/resumes/
+
+# Enregistrements des parties (captures d'écran) et cache de l'API Riot
+parties/
+donnees/cache_parties/
+donnees/compos.json
+donnees/traits_unites.json
+
+# Icônes des champions : téléchargées depuis Data Dragon par icones_champions.py
+interface/champions/
+
+# Python / système
+__pycache__/
+*.pyc
+erreur_app.txt

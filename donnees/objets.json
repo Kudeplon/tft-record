@@ -1,0 +1,305 @@
+{
+  "source": "Recettes : données officielles du jeu via Community Dragon. Clés = noms anglais officiels des objets ; api = identifiants de l API Riot.",
+  "composants": {
+    "BFSword": "BF Glaive",
+    "RecurveBow": "Arc courbe",
+    "NeedlesslyLargeRod": "Baguette trop grosse",
+    "TearOfTheGoddess": "Larme de la déesse",
+    "ChainVest": "Cotte de mailles",
+    "NegatronCloak": "Manteau de Négatron",
+    "GiantsBelt": "Ceinture du géant",
+    "SparringGloves": "Gants d'entraînement",
+    "Spatula": "Spatule",
+    "FryingPan": "Poêle à frire"
+  },
+  "objets": {
+    "Deathblade": {
+      "fr": "Lame funeste",
+      "recette": [
+        "BFSword",
+        "BFSword"
+      ],
+      "api": "TFT_Item_Deathblade"
+    },
+    "Giant Slayer": {
+      "fr": "Tueur de géants",
+      "recette": [
+        "BFSword",
+        "RecurveBow"
+      ],
+      "api": "TFT_Item_MadredsBloodrazor"
+    },
+    "Hextech Gunblade": {
+      "fr": "Pistolame Hextech",
+      "recette": [
+        "BFSword",
+        "NeedlesslyLargeRod"
+      ],
+      "api": "TFT_Item_HextechGunblade"
+    },
+    "Spear of Shojin": {
+      "fr": "Lance de Shojin",
+      "recette": [
+        "BFSword",
+        "TearOfTheGoddess"
+      ],
+      "api": "TFT_Item_SpearOfShojin"
+    },
+    "Edge of Night": {
+      "fr": "Manteau de la nuit",
+      "recette": [
+        "BFSword",
+        "ChainVest"
+      ],
+      "api": "TFT_Item_GuardianAngel"
+    },
+    "Bloodthirster": {
+      "fr": "Soif-de-sang",
+      "recette": [
+        "BFSword",
+        "NegatronCloak"
+      ],
+      "api": "TFT_Item_Bloodthirster"
+    },
+    "Sterak's Gage": {
+      "fr": "Gage de Sterak",
+      "recette": [
+        "BFSword",
+        "GiantsBelt"
+      ],
+      "api": "TFT_Item_SteraksGage"
+    },
+    "Infinity Edge": {
+      "fr": "Lame d'infini",
+      "recette": [
+        "BFSword",
+        "SparringGloves"
+      ],
+      "api": "TFT_Item_InfinityEdge"
+    },
+    "Red Buff": {
+      "fr": "Buff rouge",
+      "recette": [
+        "RecurveBow",
+        "RecurveBow"
+      ],
+      "api": "TFT_Item_RapidFireCannon"
+    },
+    "Guinsoo's Rageblade": {
+      "fr": "Lame enragée de Guinsoo",
+      "recette": [
+        "RecurveBow",
+        "NeedlesslyLargeRod"
+      ],
+      "api": "TFT_Item_GuinsoosRageblade"
+    },
+    "Void Staff": {
+      "fr": "Bâton du vide",
+      "recette": [
+        "RecurveBow",
+        "TearOfTheGoddess"
+      ],
+      "api": "TFT_Item_StatikkShiv"
+    },
+    "Titan's Resolve": {
+      "fr": "Détermination du titan",
+      "recette": [
+        "RecurveBow",
+        "ChainVest"
+      ],
+      "api": "TFT_Item_TitansResolve"
+    },
+    "Kraken's Fury": {
+      "fr": "Fureur du kraken",
+      "recette": [
+        "RecurveBow",
+        "NegatronCloak"
+      ],
+      "api": "TFT_Item_RunaansHurricane"
+    },
+    "Nashor's Tooth": {
+      "fr": "Dent de Nashor",
+      "recette": [
+        "RecurveBow",
+        "GiantsBelt"
+      ],
+      "api": "TFT_Item_Leviathan"
+    },
+    "Last Whisper": {
+      "fr": "Dernier souffle",
+      "recette": [
+        "RecurveBow",
+        "SparringGloves"
+      ],
+      "api": "TFT_Item_LastWhisper"
+    },
+    "Rabadon's Deathcap": {
+      "fr": "Coiffe de Rabadon",
+      "recette": [
+        "NeedlesslyLargeRod",
+        "NeedlesslyLargeRod"
+      ],
+      "api": "TFT_Item_RabadonsDeathcap"
+    },
+    "Archangel's Staff": {
+      "fr": "Bâton de l'archange",
+      "recette": [
+        "NeedlesslyLargeRod",
+        "TearOfTheGoddess"
+      ],
+      "api": "TFT_Item_ArchangelsStaff"
+    },
+    "Crownguard": {
+      "fr": "Couronne de la reine",
+      "recette": [
+        "NeedlesslyLargeRod",
+        "ChainVest"
+      ],
+      "api": "TFT_Item_Crownguard"
+    },
+    "Ionic Spark": {
+      "fr": "Étincelle ionique",
+      "recette": [
+        "NeedlesslyLargeRod",
+        "NegatronCloak"
+      ],
+      "api": "TFT_Item_IonicSpark"
+    },
+    "Morellonomicon": {
+      "fr": "Morellonomicon",
+      "recette": [
+        "NeedlesslyLargeRod",
+        "GiantsBelt"
+      ],
+      "api": "TFT_Item_Morellonomicon"
+    },
+    "Jeweled Gauntlet": {
+      "fr": "Gantelet précieux",
+      "recette": [
+        "NeedlesslyLargeRod",
+        "SparringGloves"
+      ],
+      "api": "TFT_Item_JeweledGauntlet"
+    },
+    "Blue Buff": {
+      "fr": "Buff bleu",
+      "recette": [
+        "TearOfTheGoddess",
+        "TearOfTheGoddess"
+      ],
+      "api": "TFT_Item_BlueBuff"
+    },
+    "Protector's Vow": {
+      "fr": "Vœu du protecteur",
+      "recette": [
+        "TearOfTheGoddess",
+        "ChainVest"
+      ],
+      "api": "TFT_Item_FrozenHeart"
+    },
+    "Adaptive Helm": {
+      "fr": "Casque adaptatif",
+      "recette": [
+        "TearOfTheGoddess",
+        "NegatronCloak"
+      ],
+      "api": "TFT_Item_AdaptiveHelm"
+    },
+    "Spirit Visage": {
+      "fr": "Visage spirituel",
+      "recette": [
+        "TearOfTheGoddess",
+        "GiantsBelt"
+      ],
+      "api": "TFT_Item_Redemption"
+    },
+    "Hand Of Justice": {
+      "fr": "Main de la justice",
+      "recette": [
+        "TearOfTheGoddess",
+        "SparringGloves"
+      ],
+      "api": "TFT_Item_UnstableConcoction"
+    },
+    "Bramble Vest": {
+      "fr": "Armure roncière",
+      "recette": [
+        "ChainVest",
+        "ChainVest"
+      ],
+      "api": "TFT_Item_BrambleVest"
+    },
+    "Gargoyle Stoneplate": {
+      "fr": "Lithoplastron de gargouille",
+      "recette": [
+        "ChainVest",
+        "NegatronCloak"
+      ],
+      "api": "TFT_Item_GargoyleStoneplate"
+    },
+    "Sunfire Cape": {
+      "fr": "Cape solaire",
+      "recette": [
+        "ChainVest",
+        "GiantsBelt"
+      ],
+      "api": "TFT_Item_RedBuff"
+    },
+    "Steadfast Heart": {
+      "fr": "Cœur intrépide",
+      "recette": [
+        "ChainVest",
+        "SparringGloves"
+      ],
+      "api": "TFT_Item_NightHarvester"
+    },
+    "Dragon's Claw": {
+      "fr": "Griffe de dragon",
+      "recette": [
+        "NegatronCloak",
+        "NegatronCloak"
+      ],
+      "api": "TFT_Item_DragonsClaw"
+    },
+    "Evenshroud": {
+      "fr": "Linceul de la congruence",
+      "recette": [
+        "NegatronCloak",
+        "GiantsBelt"
+      ],
+      "api": "TFT_Item_SpectralGauntlet"
+    },
+    "Quicksilver": {
+      "fr": "Mercure",
+      "recette": [
+        "NegatronCloak",
+        "SparringGloves"
+      ],
+      "api": "TFT_Item_Quicksilver"
+    },
+    "Warmog's Armor": {
+      "fr": "Armure de Warmog",
+      "recette": [
+        "GiantsBelt",
+        "GiantsBelt"
+      ],
+      "api": "TFT_Item_WarmogsArmor"
+    },
+    "Striker's Flail": {
+      "fr": "Fléau vengeur",
+      "recette": [
+        "GiantsBelt",
+        "SparringGloves"
+      ],
+      "api": "TFT_Item_PowerGauntlet"
+    },
+    "Thief's Gloves": {
+      "fr": "Gants de voleur",
+      "recette": [
+        "SparringGloves",
+        "SparringGloves"
+      ],
+      "api": "TFT_Item_ThiefsGloves"
+    }
+  }
+}
