@@ -98,7 +98,21 @@ def pour_compo(compo: dict) -> dict:
     # Les couronnes et diadèmes d'abord dans les traits ; les objets du carry d'abord.
     sortie["traits"].sort(key=lambda x: (not re.search(r"Crown|Circlet", x["id"]), x["nom"]))
     sortie["objets"].sort(key=lambda x: ("(carry)" not in x["raison"], x["nom"]))
-    return {"traits": sortie["traits"][:8], "objets": sortie["objets"][:4], "style": sortie["style"][:4]}
+    sortie = {"traits": sortie["traits"][:8], "objets": sortie["objets"][:4], "style": sortie["style"][:4]}
+    sortie["top3"] = top3(sortie)
+    return sortie
+
+
+def top3(cat: dict) -> list:
+    """Les 3 augments les plus adaptés : le meilleur de chaque catégorie (trait, objet, style),
+    puis on complète avec les traits. C'est une pertinence, pas une statistique de victoire."""
+    choix = [cat[k][0] for k in ("traits", "objets", "style") if cat.get(k)]
+    for a in cat.get("traits", [])[1:] + cat.get("objets", [])[1:]:
+        if len(choix) >= 3:
+            break
+        if a not in choix:
+            choix.append(a)
+    return choix[:3]
 
 
 if __name__ == "__main__":

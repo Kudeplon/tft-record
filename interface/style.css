@@ -382,3 +382,8 @@ input:focus { border-color: var(--or-fonce); }
 /* ---------- Loupe ---------- */
 .loupe { position: fixed; inset: 0; z-index: 80; background: rgba(1, 6, 12, .92); display: grid; place-items: center; cursor: zoom-out; }
 .loupe img { max-width: 94%; max-height: 92%; border: 1px solid var(--or-fonce); }
+
+/* Tableau Méta : 3 augments conseillés */
+.top3-augments { display: flex; gap: 6px; align-items: center; }
+.top3-aug img, .top3-aug .augment-vide { width: 34px; height: 34px; display: block;
+  border: 1px solid var(--or-fonce); background: #050c16; }

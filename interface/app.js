@@ -590,6 +590,14 @@ function champ(u, taille) {
     <img src="champions/${encodeURIComponent(u.id)}.png" alt="" onerror="this.style.visibility='hidden'"></div>`;
 }
 
+/* Tableau Méta : les 3 augments les plus adaptés, en icônes (nom et raison au survol). */
+function top3AugmentsHtml(aug) {
+  const t = (aug && aug.top3) || [];
+  if (!t.length) return `<span class="discret">—</span>`;
+  return `<div class="top3-augments">${t.map((a) => `<span class="top3-aug" title="${esc(a.nom)} — ${esc(a.raison)}">
+    ${a.image ? `<img src="augments/${encodeURIComponent(a.image)}" alt="${esc(a.nom)}" onerror="this.style.visibility='hidden'">` : `<span class="augment-vide"></span>`}</span>`).join("")}</div>`;
+}
+
 /* Fiche compo : augments qui vont avec la compo, par catégorie (déduits de leur description officielle). */
 function augmentsHtml(aug) {
   if (!aug) return "";
@@ -782,12 +790,14 @@ function tableMesCompos(liste) {
 function tableCompos(liste, avecObjets) {
   const debut = app.fiches.length;
   app.fiches.push(...liste);
-  return `<table class="table"><thead><tr><th>#</th><th>Style</th><th>Compo</th><th>Place moy.</th><th>Top 4</th><th>Plateaux</th>
+  const avecAug = liste.some((c) => c.augments && c.augments.top3 && c.augments.top3.length);
+  return `<table class="table"><thead><tr><th>#</th><th>Style</th><th>Compo</th>${avecAug ? `<th title="Les plus adaptés à la compo d'après leur description (pas des statistiques)">Augments</th>` : ""}<th>Place moy.</th><th>Top 4</th><th>Plateaux</th>
     ${avecObjets ? "<th>Objets clés possibles</th>" : ""}</tr></thead><tbody>
     ${liste.map((c, i) => `<tr class="cliquable ${c.jouee ? "jouee" : ""}" onclick="app.ouvrirFiche(${debut + i})" title="Voir les unités de la compo">
       <td class="rang">${i + 1}</td><td>${badgeStyle(c.style)}</td>
       <td><div class="nom-compo" style="margin-bottom:${c.plateau && c.plateau.length ? 12 : 0}px">${esc(c.nom)}${c.jouee ? ` <span class="etiquette stage">votre compo</span>` : ""}${c.correspond ? ` <span class="etiquette stage">${c.correspond} de vos unités</span>` : ""}</div>
         ${c.plateau && c.plateau.length ? champsHtml(c.plateau) : `<div class="unites">${esc((c.unites || []).join(", "))}</div>`}</td>
+      ${avecAug ? `<td>${top3AugmentsHtml(c.augments)}</td>` : ""}
       <td>${c.place_moy.toFixed(2)}</td>
       <td><span class="barre-top4"><i style="width:${c.top4}%"></i></span>${Math.round(c.top4)} %</td>
       <td class="discret">${c.plateaux}</td>
