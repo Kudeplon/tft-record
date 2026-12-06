@@ -9,6 +9,7 @@ Catégories : Économie, Niveaux, Objets, Combat (PV et séries), Rolls, Compo.
 
 import datetime as dt
 import json
+import os
 import re
 import statistics
 from collections import Counter
@@ -32,7 +33,7 @@ OR_DORMANT = 60           # au-delà de 50 PO, l'or ne rapporte plus d'intérêt
 DEPENSE_ROLL = 20         # PO dépensés dans un round (sans monter de niveau) pour parler de « gros roll »
 VERSION_LECTURE = 5       # à changer si la lecture des captures change (invalide le cache)
 
-CATEGORIES = ["Combat", "Économie", "Niveaux", "Rolls", "Objets", "Unités", "Compo"]
+CATEGORIES = ["Combat", "Économie", "Niveaux", "Rolls", "Objets", "Unités", "Compo", "Duo"]
 
 
 # ----------------------------- Outils -----------------------------
@@ -70,12 +71,24 @@ def constat(categorie, gravite, titre, quoi, pourquoi="", correction="", stage=N
 
 
 # ----------------------------- Lecture des captures -----------------------------
-def lire_partie(dossier: Path, icones: dict, progression=None) -> list:
-    """Lit chaque capture (stage, or, niveau, PV, composants sur le banc). Résultat mis en cache."""
+def lire_partie(dossier: Path, icones: dict, progression=None, double_up=False) -> list:
+    """Lit chaque capture (stage, or, niveau, PV, composants sur le banc). Résultat mis en cache.
+    double_up : les PV lus sont ceux de l'équipe (affichage différent dans le classement)."""
     cache = dossier / "lecture.json"
     if cache.exists():
         d = json.loads(cache.read_text(encoding="utf-8"))
         if d.get("version") == VERSION_LECTURE:
+            if double_up and not d.get("pv_double_up"):   # partie lue avant la gestion du Double Up : PV seulement
+                for i, l in enumerate(d["captures"]):
+                    if l.get("pv") is None:
+                        try:
+                            l["pv"] = lecture_hud.lire_pv(Image.open(dossier / l["capture"]), double_up=True)
+                        except Exception:
+                            pass
+                    if progression and i % 10 == 0:
+                        progression(i + 1, len(d["captures"]))
+                d["pv_double_up"] = True
+                cache.write_text(json.dumps(d), encoding="utf-8")
             return d["captures"]
         if d.get("version") == 4:   # lecture v4 : il ne manque que la boutique
             for l in d["captures"]:
@@ -85,18 +98,21 @@ def lire_partie(dossier: Path, icones: dict, progression=None) -> list:
                     l["boutique"] = None
             cache.write_text(json.dumps({"version": VERSION_LECTURE, "captures": d["captures"]}), encoding="utf-8")
             return d["captures"]
+    from concurrent.futures import ThreadPoolExecutor
+
     from analyse import composants_sur_capture
     captures = sorted(dossier.glob("*.jpg"))
-    lectures = []
-    for i, c in enumerate(captures):
+
+    def lire(i_c):
+        i, c = i_c
         try:
             img = Image.open(c)
             img.load()
             hud = lecture_hud.lire_hud(img)
-            pv = lecture_hud.lire_pv(img)
+            pv = lecture_hud.lire_pv(img, double_up=double_up)
             comp = composants_sur_capture(img, icones)
         except Exception:
-            continue
+            return None
         try:   # traits actifs : une capture sur deux suffit (lecture plus lente)
             traits = lecture_hud.lire_traits(img) if i % 2 == 0 else None
         except Exception:
@@ -105,12 +121,19 @@ def lire_partie(dossier: Path, icones: dict, progression=None) -> list:
             boutique = lecture_hud.lire_boutique(img)
         except Exception:
             boutique = None
-        lectures.append({"capture": c.name, "t": secondes_capture(c), "stage": hud["stage"], "or": hud["or"],
-                         "niveau": hud["niveau"], "pv": pv, "composants": dict(comp), "traits": traits,
-                         "boutique": boutique})
-        if progression and i % 10 == 0:
-            progression(i + 1, len(captures))
-    cache.write_text(json.dumps({"version": VERSION_LECTURE, "captures": lectures}), encoding="utf-8")
+        return {"capture": c.name, "t": secondes_capture(c), "stage": hud["stage"], "or": hud["or"],
+                "niveau": hud["niveau"], "pv": pv, "composants": dict(comp), "traits": traits, "boutique": boutique}
+
+    # Lecture en parallèle (un moteur d'OCR par fil) : environ 6 fois plus rapide qu'une capture après l'autre.
+    lectures = []
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as ex:
+        for i, l in enumerate(ex.map(lire, enumerate(captures))):
+            if l:
+                lectures.append(l)
+            if progression and i % 10 == 0:
+                progression(i + 1, len(captures))
+    cache.write_text(json.dumps({"version": VERSION_LECTURE, "captures": lectures, "pv_double_up": double_up}),
+                     encoding="utf-8")
     return lectures
 
 
@@ -522,7 +545,7 @@ def analyse_contest(moi: dict, info: dict, table: Objets) -> list:
     mon = decrire_plateau(moi, table)
     rivaux = []
     for p in info.get("participants", []):
-        if p["puuid"] == moi["puuid"]:
+        if p["puuid"] == moi["puuid"] or meme_equipe(moi, p):
             continue
         autre = decrire_plateau(p, table)
         if (autre["traits_principaux"] == mon["traits_principaux"]
@@ -907,3 +930,162 @@ def axe_de_progres(constats: list):
 
 def mon_style(moi, table) -> str:
     return style_plateau(moi, table) if moi else "Fast 8"
+
+
+# ----------------------------- Premier augment (lu sur les captures) -----------------------------
+FIN_PREMIER_AUGMENT_S = 480   # le 1er choix d'augment a lieu dans les premières minutes
+
+
+def premier_augment(dossier: Path, lectures: list) -> dict | None:
+    """Le 1er augment : les 3 proposés (noms lus sur l'écran de choix) et celui choisi, reconnu en comparant
+    l'icône qui apparaît ensuite au-dessus du plateau aux icônes des 3 cartes. Résultat mis en cache
+    (augment.json) ; « choisi_par_vous » garde une correction faite dans l'application."""
+    import augments
+    cache = dossier / "augment.json"
+    if cache.exists():
+        return json.loads(cache.read_text(encoding="utf-8")) or None
+    proposes = cartes = capture = None
+    scores, apres = [], 0
+    for l in lectures:
+        if l["t"] > FIN_PREMIER_AUGMENT_S and not proposes:
+            break
+        try:
+            img = Image.open(dossier / l["capture"])
+            noms = lecture_hud.ecran_augments(img)
+        except Exception:
+            continue
+        if noms:
+            if scores:   # 2e écran de choix : on s'arrête
+                break
+            proposes, cartes, capture = noms, lecture_hud.icones_cartes(img), l["capture"]
+            continue
+        if proposes:
+            apres += 1
+            sig = lecture_hud.icone_augment_unique(img)
+            if sig is not None:
+                scores.append([float((c * sig).sum()) if c is not None else -1 for c in cartes])
+            if apres >= 20 or len(scores) >= 6:
+                break
+    if not proposes:
+        cache.write_text("null", encoding="utf-8")
+        return None
+    moy = [round(sum(s[i] for s in scores) / len(scores), 3) for i in range(3)] if scores else [None] * 3
+    choisi, sur = None, False
+    if scores:
+        ordre = sorted(range(3), key=lambda i: -moy[i])
+        choisi = ordre[0]
+        sur = moy[ordre[0]] >= 0.35 and moy[ordre[0]] - moy[ordre[1]] >= 0.12
+    d = {"proposes": [augments.trouver(n) or {"nom": n} for n in proposes], "scores": moy,
+         "choisi": choisi, "sur": sur, "capture": capture}
+    cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    return d
+
+
+def augment_retenu(d: dict | None):
+    """L'augment choisi (correction de l'utilisateur en priorité), ou None si inconnu / douteux."""
+    if not d:
+        return None
+    i = d.get("choisi_par_vous", d["choisi"] if d.get("sur") else None)
+    return d["proposes"][i] if i is not None and 0 <= i < len(d["proposes"]) else None
+
+
+def analyse_premier_augment(aug: dict | None, moi: dict | None, table: Objets) -> list:
+    """Le 1er augment lié à un trait : la compo finale l'a-t-elle exploité ?"""
+    if not aug or not aug.get("traits") or not moi:
+        return []
+    mes_traits = {trait_fr(nom_trait(t["name"])) for t in moi.get("traits", []) if t.get("tier_current", 0) > 0}
+    lies = [t for t in aug["traits"] if t in mes_traits]
+    if lies:
+        return [constat("Compo", 0, "Premier augment exploité",
+                        f"Votre 1er augment, {aug['nom']}, renforçait {', '.join(aug['traits'])} : "
+                        f"votre compo finale jouait bien {', '.join(lies)}.")]
+    return [constat(
+        "Compo", 1, "Premier augment pas exploité",
+        f"Votre 1er augment, {aug['nom']}, renforçait {', '.join(aug['traits'])}, "
+        "mais ce trait n'était pas actif dans votre compo finale.",
+        "Le 1er augment est souvent le plus gros bonus de la partie. Un augment de trait abandonné, "
+        "c'est un bonus perdu pour toute la partie.",
+        f"Dès le 1er augment, orientez votre compo de départ vers {', '.join(aug['traits'])} "
+        "(voir les compos conseillées), ou prenez un augment plus général si vous ne comptez pas jouer ce trait.")]
+
+
+# ----------------------------- Double Up -----------------------------
+def est_double_up(info: dict | None) -> bool:
+    return bool(info) and (info.get("queue_id") == 1160 or "pairs" in str(info.get("tft_game_type", "")).lower())
+
+
+def meme_equipe(a: dict, b: dict) -> bool:
+    return a.get("partner_group_id") is not None and a.get("partner_group_id") == b.get("partner_group_id")
+
+
+def valeur_plateau(p: dict) -> int:
+    """Force approximative d'un plateau : coût de chaque unité x copies (1★ = 1, 2★ = 3, 3★ = 9)."""
+    return sum((u.get("rarity", 0) + 1) * 3 ** (u.get("tier", 1) - 1) for u in p.get("units", []))
+
+
+def _joueur_duo(p: dict, table: Objets) -> dict:
+    plateau = decrire_plateau(p, table)
+    return {"nom": p.get("riotIdGameName") or "?", "placement": p["placement"], "niveau": p.get("level"),
+            "degats": p.get("total_damage_to_players"), "dernier_round": p.get("last_round"),
+            "valeur": valeur_plateau(p), **plateau}
+
+
+def analyse_double_up(moi: dict, info: dict, table: Objets):
+    """Partie Double Up : résultat de l'équipe, plateau du partenaire, unités partagées, équilibre du duo.
+    Renvoie (duo, constats)."""
+    partenaire = next((p for p in info["participants"] if p is not moi and meme_equipe(moi, p)), None)
+    equipes = {}
+    for p in info["participants"]:
+        equipes.setdefault(p.get("partner_group_id"), []).append(p)
+    classement = sorted(equipes.values(), key=lambda ps: min(p["placement"] for p in ps))
+    duo = {
+        "equipe_place": (moi["placement"] + 1) // 2, "nb_equipes": len(classement),
+        "moi": _joueur_duo(moi, table), "partenaire": partenaire and _joueur_duo(partenaire, table),
+        "equipes": [{"place": i, "vous": any(p is moi for p in ps),
+                     "joueurs": [{k: j[k] for k in ("nom", "placement", "niveau", "traits", "carry")}
+                                 for j in (_joueur_duo(p, table) for p in sorted(ps, key=lambda p: p["placement"]))]}
+                    for i, ps in enumerate(classement, 1)],
+        "communes": [],
+    }
+    if not partenaire:
+        return duo, []
+    sortie = []
+    mes_ids = {u["character_id"] for u in moi.get("units", [])}
+    ses_ids = {u["character_id"] for u in partenaire.get("units", [])}
+    communes = sorted(champion_fr(c) for c in mes_ids & ses_ids)
+    duo["communes"] = communes
+    m, s = duo["moi"], duo["partenaire"]
+    if m["carry"] and m["carry"] == s["carry"]:
+        sortie.append(constat(
+            "Duo", 2, "Même carry que votre partenaire",
+            f"Vous et {s['nom']} jouiez tous les deux {m['carry']} en carry.",
+            "Les deux partenaires piochent dans le même stock d'unités : à deux sur le même carry, "
+            "chacun a deux fois moins de chances de le passer 2★ ou 3★, et vous vous disputez les mêmes objets.",
+            "Mettez-vous d'accord tôt (vers 2-1) : un carry chacun, sur des traits différents."))
+    if len(communes) >= 3:
+        sortie.append(constat(
+            "Duo", 2 if len(communes) >= 5 else 1, "Unités en commun avec votre partenaire",
+            f"{len(communes)} unités en commun sur vos plateaux finaux : {', '.join(communes)}.",
+            "Chaque copie prise par votre partenaire en est une de moins pour vous : vos plateaux montent "
+            "moins vite en étoiles. Et deux compos proches perdent contre les mêmes adversaires.",
+            "Jouez des compos qui ne partagent presque pas d'unités. Envoyez-vous plutôt les unités "
+            "dont l'autre a besoin (cadeaux, portail du partenaire)."))
+    elif len(communes) <= 1 and not set(m["traits_principaux"]) & set(s["traits_principaux"]):
+        sortie.append(constat("Duo", 0, "Compos complémentaires",
+                              f"Vos plateaux et celui de {s['nom']} ne partageaient presque aucune unité : "
+                              "pas de concurrence entre vous."))
+    if m["valeur"] and s["valeur"]:
+        r = m["valeur"] / s["valeur"]
+        if r < 0.7:
+            sortie.append(constat(
+                "Duo", 1, "Plateau plus faible que celui de votre partenaire",
+                f"Plateau final : {m['valeur']} points de force pour vous, {s['valeur']} pour {s['nom']} "
+                "(coût des unités x étoiles).",
+                "En Double Up, les PV sont communs : le plateau le plus faible fait perdre des PV à toute l'équipe.",
+                "Renforcez votre plateau plus tôt (niveau, rolls), ou demandez à votre partenaire des unités "
+                "ou de l'or en cadeau quand il est plus en avance."))
+        elif r > 1.3:
+            sortie.append(constat("Duo", 0, "Vous portiez l'équipe",
+                                  f"Plateau final : {m['valeur']} points de force pour vous, "
+                                  f"{s['valeur']} pour {s['nom']}."))
+    return duo, sortie

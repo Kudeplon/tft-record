@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import webview
@@ -239,11 +240,39 @@ class Api:
         return True
 
     # ---------- Profil ----------
-    def profil(self):
+    def profil(self, filtre="Classées"):
         import profil
-        d = profil.profil()
+        d = profil.profil(filtre)
         d["en_cours"] = self._profil
         return d
+
+    def double_up(self):
+        import profil
+        d = profil.double_up()
+        d["en_cours"] = self._profil
+        return d
+
+    def choisir_augment(self, partie, i):
+        """Correction du 1er augment choisi (quand la lecture des captures n'est pas sûre), puis nouvelle analyse."""
+        f = PARTIES / partie / "augment.json"
+        d = _lire_json(f)
+        if not d or not (0 <= int(i) < len(d["proposes"])):
+            return False
+        d["choisi_par_vous"] = int(i)
+        f.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        threading.Thread(target=self._analyser_maintenant, args=(partie,), daemon=True).start()
+        return True
+
+    def maj_auto(self):
+        """À chaque ouverture de l'application : vos parties (Profil, Double Up), puis les stats de la méta."""
+        def tache():
+            if not (FICHIER_CLE.exists() and FICHIER_JOUEUR.exists()):
+                return
+            self.maj_profil()
+            while self._profil:
+                time.sleep(1)
+            self.maj_stats()
+        threading.Thread(target=tache, daemon=True).start()
 
     def maj_profil(self):
         if self._profil:
@@ -317,8 +346,9 @@ def main():
     except Exception:
         pass
     E.OUVRIR_RAPPORT = False
-    E.QUAND_ANALYSE_FINIE = lambda partie: _js(f"app.analyseTerminee({json.dumps(partie)}, true)")
     api = Api()
+    E.QUAND_ANALYSE_FINIE = lambda partie: _js(f"app.analyseTerminee({json.dumps(partie)}, true)")
+    E.QUAND_ENREGISTREMENT_FINI = lambda partie: api.maj_profil()   # vos parties relues à chaque fin d'enregistrement
     fenetre = webview.create_window(
         "tft-record", url=str(ICI / "interface" / "index.html"), js_api=api,
         width=1320, height=840, min_size=(1100, 700), frameless=True, easy_drag=False,
@@ -326,6 +356,7 @@ def main():
     fenetre.events.shown += _habiller_fenetre
     api.demarrer()   # l'enregistreur démarre avec l'application
     fenetre.events.loaded += api.rattraper   # puis on reprend les analyses interrompues
+    fenetre.events.loaded += api.maj_auto    # et on met à jour vos parties et les stats de la méta
     webview.start(debug="--debug" in sys.argv)
     E.ARRET.set()
 

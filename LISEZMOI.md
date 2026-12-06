@@ -22,16 +22,24 @@ L'enregistreur démarre avec l'application ; laissez-la ouverte (vous pouvez la 
 - **Analyse** : axe de progrès n°1, courbes de PV, d'or et de niveau (comparé au repère de votre style),
   puis chaque erreur expliquée (ce qui s'est passé, pourquoi, quoi faire) avec la capture du moment, les points forts,
   vos composants du début et les 10 compos qui collaient le mieux.
-- **Méta** : les compos du moment par style (Hyper roll, Reroll, Fast 8, Fast 9, Fast 10) et le bouton de mise à jour des stats.
+- **Méta** : les compos du moment par style (Hyper roll, Reroll, Fast 8, Fast 9, Fast 10), avec leurs 3 augments les plus adaptés.
+  Une recherche classe les compos du plus haut au plus bas taux de victoire (1re place).
+- **Historique → Double Up** : place d'équipe, partenaires, unités en commun avec le partenaire, erreurs de duo qui reviennent.
+- **Profil** : vos parties classées (par défaut) ou normales.
+
+À chaque ouverture, l'application lit vos 60 dernières parties dans l'API Riot (classées, normales, Double Up),
+puis met à jour les stats de la méta. Vos parties sont aussi relues à chaque fin d'enregistrement.
 - **Réglages** : Riot ID et clé API Riot.
 
 Analyses faites : économie (intérêts, or qui dort), montées de niveau selon le style, gros rolls (moment et pertinence),
 composants qui dorment sur le banc, PV et séries (moment où la partie bascule), compo contestée par d'autres joueurs,
 choix de compo par rapport aux composants du début.
-Les augments ne sont pas analysés : l'API Riot ne les fournit pas pour ce set.
+Le 1er augment est lu sur les captures (écran de choix, puis icône au-dessus du plateau) : il oriente les compos conseillées
+et l'analyse vérifie que la compo finale l'a exploité. Si la lecture n'est pas sûre, cliquez sur le bon augment dans l'analyse.
+En Double Up : PV de l'équipe, plateau du partenaire, unités en commun, équilibre du duo.
 
 Icônes et noms français des champions et des traits : Data Dragon (données officielles de Riot).
-À chaque nouveau set, lancez `python icones_champions.py`, puis mettez à jour les stats (onglet Méta).
+À chaque nouveau set, lancez `python icones_champions.py`, puis relancez l'application (les stats de la méta se recalculent à l'ouverture).
 À chaque patch, lancez aussi `python augments.py` (liste officielle des augments, pour les fiches compo),
 et vérifiez `donnees/deblocages.json` (champions à débloquer par quête).
 

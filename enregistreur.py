@@ -56,6 +56,7 @@ except Exception:
 ARRET = threading.Event()        # demandé par l'application pour arrêter l'enregistreur
 OUVRIR_RAPPORT = True            # en ligne de commande : ouvre rapport.txt ; dans l'application : non
 QUAND_ANALYSE_FINIE = None       # fonction appelée avec le nom de la partie analysée
+QUAND_ENREGISTREMENT_FINI = None # fonction appelée à chaque fin d'enregistrement (après l'analyse)
 JOURNAL = deque(maxlen=50)       # dernières lignes du journal, affichées dans l'application
 ETAT = {"etat": "arrete", "partie": None, "captures": 0, "stage": None, "analyse": None}
 
@@ -183,6 +184,11 @@ def terminer_partie(dossier_partie: Path, captures: list, dernier_hud: float) ->
             log(f"Analyse impossible : {e}")
         finally:
             ETAT["analyse"] = None
+    if QUAND_ENREGISTREMENT_FINI and restantes:
+        try:
+            QUAND_ENREGISTREMENT_FINI(dossier_partie.name)
+        except Exception as e:
+            log(f"Mise à jour des parties impossible : {e}")
     supprimer_anciennes_parties()
     log("En attente de la partie suivante...")
 

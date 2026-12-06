@@ -48,6 +48,17 @@ def _simple(t: str) -> str:
     return re.sub(r"[^a-z0-9]", "", "".join(c for c in t if unicodedata.category(c) != "Mn"))
 
 
+def _mots(t: str) -> str:
+    """Texte simplifié mot à mot (« Lame enragée » -> " lame enragee ") pour chercher un nom entier."""
+    t = unicodedata.normalize("NFD", str(t).lower())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return " " + " ".join(re.findall(r"[a-z0-9]+", t)) + " "
+
+
+def _contient(texte: str, nom: str) -> bool:
+    return bool(nom.strip()) and _mots(nom) in _mots(texte)
+
+
 _AUGMENTS = None
 
 
@@ -63,6 +74,26 @@ def _tous_les_traits() -> dict:
     f = ICI / "donnees" / "champions.json"
     traits = json.loads(f.read_text(encoding="utf-8")).get("traits", {}) if f.exists() else {}
     return {_simple(en): _simple(fr) for en, fr in traits.items() if len(_simple(en)) >= 3}
+
+
+def trouver(nom_lu: str):
+    """Augment lu à l'écran (OCR) -> {id, nom, description, image, traits: [traits français concernés]}, ou None."""
+    import difflib
+    if not nom_lu:
+        return None
+    augments = liste()
+    par_nom = {_simple(a["nom"]): k for k, a in augments.items()}
+    proche = difflib.get_close_matches(_simple(nom_lu), list(par_nom), n=1, cutoff=0.75)
+    if not proche:
+        return None
+    k = par_nom[proche[0]]
+    a = augments[k]
+    f = ICI / "donnees" / "champions.json"
+    traits = json.loads(f.read_text(encoding="utf-8")).get("traits", {}) if f.exists() else {}
+    cle, texte = _simple(k), a["nom"] + " " + a["description"]
+    lies = [fr for en, fr in traits.items()
+            if len(_simple(en)) >= 3 and (_simple(en) in cle or _contient(texte, fr))]
+    return {"id": k, "nom": a["nom"], "description": a["description"], "image": a.get("image"), "traits": lies}
 
 
 def pour_compo(compo: dict) -> dict:
@@ -81,7 +112,7 @@ def pour_compo(compo: dict) -> dict:
     for k, a in sorted(augments.items(), key=lambda x: x[1]["nom"]):
         cle, texte = _simple(k), _simple(a["nom"] + " " + a["description"])
         a = {"id": k, **a}
-        trait = next((fr for en, fr in traits if _simple(en) in cle or _simple(fr) in texte), None)
+        trait = next((fr for en, fr in traits if _simple(en) in cle or _contient(a["nom"] + " " + a["description"], fr)), None)
         if trait:
             sortie["traits"].append({**a, "raison": f"trait {trait}"})
             continue

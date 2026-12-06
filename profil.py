@@ -19,8 +19,8 @@ ICI = Path(__file__).resolve().parent
 SORTIE = ICI / "donnees" / "profil.json"
 RESUMES = ICI / "donnees" / "resumes"
 COMPOS = ICI / "donnees" / "compos.json"
-FILES = {1100: "Classée", 1090: "Normale"}   # Hyper roll / Double up : plateaux trop différents, ignorés
-NB_PARTIES = 40
+FILES = {1100: "Classée", 1090: "Normale", 1160: "Double Up"}   # Hyper roll : plateaux trop différents, ignoré
+NB_PARTIES = 60
 
 
 def _lire(chemin: Path):
@@ -56,13 +56,22 @@ def maj_parties(progression=print) -> dict:
             continue
         plateau = erreurs.decrire_plateau(moi, table)
         ref = erreurs.compo_de_reference(moi, toutes, table)
+        duo = None
+        if erreurs.est_double_up(info):
+            part = next((p for p in info["participants"] if p is not moi and erreurs.meme_equipe(moi, p)), None)
+            sien = part and erreurs.decrire_plateau(part, table)
+            duo = {"equipe_place": (moi["placement"] + 1) // 2,
+                   "partenaire": part and {"nom": part.get("riotIdGameName") or "?", "placement": part["placement"],
+                                           "traits": sien["traits"][:2], "carry": sien["carry"]},
+                   "communes": sorted({u["nom"] for u in plateau["unites"]} & {u["nom"] for u in sien["unites"]})
+                               if sien else []}
         lues.append({
             "id": m, "set": info.get("tft_set_number"),
             "date": dt.datetime.fromtimestamp(info["game_datetime"] / 1000).strftime("%d/%m/%Y %H:%M"),
             "horodatage": info["game_datetime"],
             "file": FILES[info["queue_id"]], "placement": moi["placement"], "niveau": moi.get("level"),
             "style": erreurs.mon_style(moi, table),
-            "traits": plateau["traits"][:2], "carry": plateau["carry"], "unites": plateau["unites"],
+            "traits": plateau["traits"][:2], "carry": plateau["carry"], "unites": plateau["unites"], "duo": duo,
             "reference": ref and {"nom": ref["nom"], "style": ref.get("style"), "place_moy": ref["place_moy"],
                                   "top4": ref["top4"], "manquants": [
                                       u["nom"] for u in ref.get("plateau", []) if u["part"] >= 60
@@ -149,16 +158,22 @@ def progression() -> dict:
     }
 
 
-def profil() -> dict:
-    """Tout ce qu'affiche l'onglet Profil."""
+FILTRES = {"Classées": ("Classée",), "Normales": ("Normale",)}
+
+
+def profil(filtre: str = "Classées") -> dict:
+    """Tout ce qu'affiche l'onglet Profil : parties classées ou normales (le Double Up est dans l'Historique)."""
     d = _lire(SORTIE)
-    parties = (d or {}).get("parties", [])
+    toutes = (d or {}).get("parties", [])
+    parties = [p for p in toutes if p["file"] in FILTRES.get(filtre, FILTRES["Classées"])]
     classees = [p for p in parties if p["file"] == "Classée"]
     styles = defaultdict(list)
     for p in parties:
         styles[p["style"]].append(p["placement"])
     return {
-        "maj": d and d["maj"], "joueur": d and d["joueur"],
+        "maj": d and d["maj"], "joueur": d and d["joueur"], "filtre": filtre,
+        "nb_files": {f: sum(p["file"] in fs for p in toutes) for f, fs in FILTRES.items()}
+                    | {"Double Up": sum(p["file"] == "Double Up" for p in toutes)},
         "global": _stats([p["placement"] for p in parties]) if parties else None,
         "classees": _stats([p["placement"] for p in classees]) if classees else None,
         "styles": sorted(({"style": s, **_stats(pl)} for s, pl in styles.items()), key=lambda s: -s["n"]),
@@ -166,6 +181,44 @@ def profil() -> dict:
         "dernieres": [{"date": p["date"], "placement": p["placement"], "file": p["file"]}
                       for p in sorted(parties, key=lambda p: p["horodatage"])],
         "progression": progression(),
+    }
+
+
+def double_up() -> dict:
+    """Onglet Double Up : résultats d'équipe, partenaires, dernières parties (API) et erreurs de duo (analyses)."""
+    d = _lire(SORTIE) or {}
+    parties = sorted((p for p in d.get("parties", []) if p["file"] == "Double Up" and p.get("duo")),
+                     key=lambda p: -p["horodatage"])
+    places = [p["duo"]["equipe_place"] for p in parties]
+    partenaires = defaultdict(list)
+    for p in parties:
+        if p["duo"]["partenaire"]:
+            partenaires[p["duo"]["partenaire"]["nom"]].append(p["duo"]["equipe_place"])
+    resumes = [r for f in sorted(RESUMES.glob("partie_*.json")) if (r := _lire(f)) and r.get("double_up")]
+    erreurs_vues = defaultdict(list)
+    for r in resumes:
+        for c in r["constats"]:
+            if c["gravite"] > 0:
+                erreurs_vues[_cle_erreur(c)].append((r["date"], c))
+    recurrentes = sorted(({"categorie": l[-1][1]["categorie"], "titre": l[-1][1]["titre"],
+                           "correction": l[-1][1].get("correction"), "parties": len({x for x, _ in l}),
+                           "gravite": max(c["gravite"] for _, c in l)} for l in erreurs_vues.values()),
+                         key=lambda e: (e["categorie"] != "Duo", -e["parties"], -e["gravite"]))
+    return {
+        "maj": d.get("maj"),
+        "stats": places and {"n": len(places), "place_moy": round(sum(places) / len(places), 2),
+                             "top2": round(100 * sum(x <= 2 for x in places) / len(places)),
+                             "victoires": sum(x == 1 for x in places),
+                             "communes_moy": round(sum(len(p["duo"]["communes"]) for p in parties) / len(parties), 1)},
+        "partenaires": sorted(({"nom": n, "n": len(pl), "place_moy": round(sum(pl) / len(pl), 2),
+                                "top2": round(100 * sum(x <= 2 for x in pl) / len(pl))} for n, pl in partenaires.items()),
+                              key=lambda x: (-x["n"], x["place_moy"])),
+        "parties": [{"date": p["date"], "equipe_place": p["duo"]["equipe_place"], "placement": p["placement"],
+                     "style": p["style"], "traits": p["traits"], "carry": p["carry"], "unites": p["unites"],
+                     "partenaire": p["duo"]["partenaire"], "communes": p["duo"]["communes"]} for p in parties],
+        "analysees": [{"partie": r["partie"], "date": r["date"], "equipe_place": r.get("equipe_place"),
+                       "partenaire": r.get("partenaire"), "notes": r["notes"], "axe": r["axe"]} for r in resumes][::-1],
+        "recurrentes": recurrentes[:8],
     }
 
 

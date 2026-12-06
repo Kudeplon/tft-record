@@ -387,3 +387,21 @@ input:focus { border-color: var(--or-fonce); }
 .top3-augments { display: flex; gap: 6px; align-items: center; }
 .top3-aug img, .top3-aug .augment-vide { width: 34px; height: 34px; display: block;
   border: 1px solid var(--or-fonce); background: #050c16; }
+
+/* Analyse : 1er augment */
+.augments-proposes { display: flex; gap: 12px; flex-wrap: wrap; }
+.augment-propose { display: flex; gap: 10px; align-items: center; text-align: left; min-width: 220px; padding: 10px 14px;
+  background: #0a1428; border: 1px solid #1e2328; color: var(--texte, #cdbe91); cursor: pointer; font: inherit; }
+.augment-propose:hover { border-color: var(--or-fonce); }
+.augment-propose img { width: 40px; height: 40px; border: 1px solid var(--or-fonce); background: #050c16; }
+.augment-propose small { display: block; opacity: .75; font-size: 12px; }
+.augment-propose.choisi { border-color: var(--or); box-shadow: 0 0 0 1px var(--or) inset; }
+.augment-propose.devine { border-style: dashed; border-color: var(--or-fonce); }
+.augment-propose .pris { color: #0ac8b9; opacity: 1; }
+/* Double Up */
+.duo-tete { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 12px; }
+.duo-chiffres { display: flex; gap: 18px; }
+.duo-chiffres div { display: flex; flex-direction: column; align-items: center; }
+.duo-chiffres b { font-size: 20px; color: var(--or-clair); }
+.duo-chiffres span { font-size: 11px; opacity: .7; max-width: 90px; text-align: center; }
+.rouge-texte { color: #e84057; }

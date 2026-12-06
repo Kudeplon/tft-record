@@ -73,7 +73,17 @@
         <div><div class="surtitre">Vos parties</div><h2>Historique</h2></div>
         <p class="discret">Les parties de plus de 7 jours sont supprimées automatiquement (15 parties au maximum).</p>
       </div>
-      <div id="liste-parties" class="liste-parties"></div>
+      <div class="onglets">
+        <button class="onglet actif" data-histo="parties" onclick="app.ongletHistorique('parties')">Parties enregistrées</button>
+        <button class="onglet" data-histo="duo" onclick="app.ongletHistorique('duo')">Double Up</button>
+      </div>
+      <div id="histo-parties"><div id="liste-parties" class="liste-parties"></div></div>
+      <div id="histo-duo" class="cache">
+        <div class="entete-actions" style="justify-content:flex-end;margin-bottom:16px">
+          <span id="duo-maj" class="discret"></span>
+        </div>
+        <div id="duo"></div>
+      </div>
     </section>
 
     <!-- ANALYSE -->
@@ -87,7 +97,6 @@
         <div><div class="surtitre">Statistiques API Riot</div><h2>Méta du moment</h2></div>
         <div class="entete-actions">
           <span id="meta-source" class="discret"></span>
-          <button class="btn-secondaire" id="btn-maj-stats" onclick="app.majStats()">Mettre à jour les stats</button>
         </div>
       </div>
       <div id="meta-progression" class="progression-stats cache"></div>
@@ -116,7 +125,6 @@
         <div><div class="surtitre" id="profil-joueur">Votre profil</div><h2>Profil</h2></div>
         <div class="entete-actions">
           <span id="profil-maj" class="discret"></span>
-          <button class="btn-secondaire" id="btn-maj-profil" onclick="app.majProfil()">Mettre à jour mes parties</button>
         </div>
       </div>
       <div id="profil"></div>

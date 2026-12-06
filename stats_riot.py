@@ -327,6 +327,7 @@ def main():
             "niveau_moy": round(sum(s["niveaux"]) / n, 1),
             "place_moy": round(sum(s["places"]) / n, 2),
             "top4": round(100 * sum(1 for x in s["places"] if x <= 4) / n, 1),
+            "victoires": round(100 * sum(1 for x in s["places"] if x == 1) / n, 1),   # taux de 1re place
             "plateaux": n,
             "unites": [u for u, _ in s["unites"].most_common(NB_UNITES)],
             "objets_cles": objets_cles,

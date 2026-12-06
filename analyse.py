@@ -115,7 +115,9 @@ def meilleure_construction(objets_cles: list, recettes: dict, dispo: Counter):
     return meilleur
 
 
-def classer_compos(dispo: Counter):
+def classer_compos(dispo: Counter, augment=None):
+    """Classe les compos selon les objets clés constructibles avec les composants du début, leurs stats
+    et, si on le connaît, le 1er augment choisi (augment de trait : gros bonus aux compos de ce trait)."""
     compos = json.loads(COMPOS.read_text(encoding="utf-8"))
     objets = json.loads(OBJETS.read_text(encoding="utf-8"))
     recettes = {nom: o["recette"] for nom, o in objets["objets"].items()}
@@ -128,9 +130,18 @@ def classer_compos(dispo: Counter):
         bonus_restes = 0.25 * sum(n for x, n in reste.items() if x in utiles)
         # Les stats comptent aussi : place moyenne 3.5 -> +0.5, 4.5 -> 0, 5.5 -> -0.5.
         bonus_stats = (4.5 - c["place_moy"]) * 0.5
+        bonus_augment = 0
+        if augment and augment.get("traits") and set(augment["traits"]) & set(c.get("traits_fr", [])):
+            bonus_augment = 3   # un augment de trait oriente presque toute la compo de départ
+        elif augment and augment.get("id"):
+            import augments as aug_mod
+            conseilles = aug_mod.pour_compo(c)
+            if any(a["id"] == augment["id"] for k in ("objets", "style") for a in conseilles[k]):
+                bonus_augment = 1
         resultats.append({
             "compo": c, "construits": construits,
-            "score": score + bonus_restes + bonus_stats, "score_objets": score + bonus_restes,
+            "score": score + bonus_restes + bonus_stats + bonus_augment, "score_objets": score + bonus_restes,
+            "avec_augment": bonus_augment > 0,
         })
     resultats.sort(key=lambda r: -r["score"])
     return resultats, compos, objets
@@ -194,16 +205,6 @@ def analyser_partie(dossier: Path, progression=None) -> Path:
     from noms import Objets
 
     table = Objets()
-    lectures = erreurs.lire_partie(dossier, charger_icones(), progression)
-    dispo, premiere_fois, nb = composants_depuis_lectures(lectures)
-    rounds = erreurs.chronologie(lectures)
-
-    conseillees, source = [], None
-    if COMPOS.exists():
-        resultats, compos, objets = classer_compos(dispo)
-        conseillees = resultats[:NB_COMPOS_AFFICHEES]
-        source = f"{compos['source']}, {compos.get('periode', '')}"
-
     moi = info = None
     probleme_riot = None
     try:
@@ -214,6 +215,22 @@ def analyser_partie(dossier: Path, progression=None) -> Path:
             probleme_riot = "Partie non retrouvée dans l'API Riot (vérifiez la clé API et votre Riot ID)."
     except BaseException as e:   # SystemExit si la clé est refusée
         probleme_riot = f"API Riot indisponible : {e}"
+    double_up = erreurs.est_double_up(info)
+
+    lectures = erreurs.lire_partie(dossier, charger_icones(), progression, double_up=double_up)
+    dispo, premiere_fois, nb = composants_depuis_lectures(lectures)
+    rounds = erreurs.chronologie(lectures)
+    try:
+        augment_lu = erreurs.premier_augment(dossier, lectures)
+    except Exception:
+        augment_lu = None
+    augment = erreurs.augment_retenu(augment_lu)
+
+    conseillees, source = [], None
+    if COMPOS.exists():
+        resultats, compos, objets = classer_compos(dispo, augment)
+        conseillees = resultats[:NB_COMPOS_AFFICHEES]
+        source = f"{compos['source']}, {compos.get('periode', '')}"
     style = erreurs.mon_style(moi, table)
 
     constats = []
@@ -222,8 +239,12 @@ def analyser_partie(dossier: Path, progression=None) -> Path:
     constats += erreurs.analyse_niveaux(rounds, style)
     constats += erreurs.analyse_rolls(rounds, style)
     constats += erreurs.analyse_objets_banc(rounds, table)
-    vos_unites = None
+    vos_unites = duo = None
     if moi:
+        constats += erreurs.analyse_premier_augment(augment, moi, table)
+        if double_up:
+            duo, c = erreurs.analyse_double_up(moi, info, table)
+            constats += c
         constats += erreurs.analyse_contest(moi, info, table)
         constats += erreurs.analyse_composition(moi, dispo, table, conseillees)
         toutes = json.loads(COMPOS.read_text(encoding="utf-8"))["compos"] if COMPOS.exists() else []
@@ -255,7 +276,8 @@ def analyser_partie(dossier: Path, progression=None) -> Path:
         "reperes_niveaux": __import__("styles").REPERES_NIVEAUX[style],
         "riot": None if not moi else {
             "placement": moi["placement"], "niveau": moi["level"],
-            "file": "Classée" if info.get("queue_id") == 1100 else "Normale / autre",
+            "file": ("Classée" if info.get("queue_id") == 1100 else "Double Up" if double_up
+                     else "Normale" if info.get("queue_id") == 1090 else "Autre"),
             **erreurs.decrire_plateau(moi, table),
         },
         "probleme_riot": probleme_riot,
@@ -265,8 +287,9 @@ def analyser_partie(dossier: Path, progression=None) -> Path:
         "compos_conseillees": [{
             "nom": r["compo"]["nom"], "style": r["compo"].get("style", "?"),
             "place_moy": r["compo"]["place_moy"], "top4": r["compo"]["top4"], "plateaux": r["compo"]["plateaux"],
+            "victoires": r["compo"].get("victoires"),
             "unites": r["compo"]["unites"], "construits": [table.fr(o) for o in r["construits"]],
-            "plateau": r["compo"].get("plateau", []),
+            "plateau": r["compo"].get("plateau", []), "avec_augment": r.get("avec_augment", False),
             "niveaux": r["compo"].get("niveaux"), "niveau_moy": r["compo"].get("niveau_moy"),
             "jouee": bool(moi) and sorted(r["compo"].get("traits", []))
                      == erreurs.decrire_plateau(moi, table)["traits_principaux"],
@@ -275,6 +298,9 @@ def analyser_partie(dossier: Path, progression=None) -> Path:
         "chronologie": [{k: r[k] for k in ("stage", "or", "niveau", "pv", "depense", "capture")} for r in rounds],
         "constats": constats,
         "vos_unites": vos_unites,
+        "double_up": double_up,
+        "duo": duo,
+        "premier_augment": augment_lu and {**augment_lu, "retenu": augment},
         "notes": erreurs.notes(constats),
         "axe": axe,
         "analyse_le": dt.datetime.now().strftime("%d/%m/%Y %H:%M"),
@@ -285,6 +311,9 @@ def analyser_partie(dossier: Path, progression=None) -> Path:
     (RESUMES / f"{dossier.name}.json").write_text(json.dumps({
         "partie": dossier.name, "date": donnees["date"], "style": style,
         "placement": moi and moi["placement"],
+        "double_up": double_up, "equipe_place": duo and duo["equipe_place"],
+        "partenaire": duo and duo["partenaire"] and duo["partenaire"]["nom"],
+        "premier_augment": augment and augment["nom"],
         "compo": donnees["riot"] and " · ".join(donnees["riot"]["traits"][:2]),
         "notes": donnees["notes"], "axe": axe and axe["titre"],
         "constats": [{k: c[k] for k in ("categorie", "gravite", "titre", "stage", "correction")} for c in constats],
