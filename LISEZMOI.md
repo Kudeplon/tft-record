@@ -32,6 +32,8 @@ Les augments ne sont pas analysés : l'API Riot ne les fournit pas pour ce set.
 
 Icônes et noms français des champions et des traits : Data Dragon (données officielles de Riot).
 À chaque nouveau set, lancez `python icones_champions.py`, puis mettez à jour les stats (onglet Méta).
+À chaque patch, lancez aussi `python augments.py` (liste officielle des augments, pour les fiches compo),
+et vérifiez `donnees/deblocages.json` (champions à débloquer par quête).
 
 `enregistreur.py` fonctionne encore seul en console (`python enregistreur.py`) : il ouvre alors `rapport.txt` à la fin de chaque partie.
 

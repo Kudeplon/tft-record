@@ -234,6 +234,9 @@ input:focus { border-color: var(--or-fonce); }
 .champ { position: relative; width: 34px; height: 34px; flex: none; border: 2px solid var(--c); background: #050c16; }
 .champ img { width: 100%; height: 100%; display: block; }
 .champ.grand { width: 64px; height: 64px; }
+.champ .quete { position: absolute; right: -6px; bottom: -6px; font-size: 10px; line-height: 1; z-index: 2;
+  background: #0b1626; border: 1px solid var(--or-fonce); border-radius: 50%; padding: 2px; }
+.champ.grand .quete { font-size: 13px; }
 .champ.moyen { width: 44px; height: 44px; }
 .champ .etoiles { position: absolute; top: -9px; left: 0; right: 0; text-align: center; font-size: 9px; line-height: 1;
   color: #f5d76e; text-shadow: 0 0 3px #000, 0 0 3px #000; letter-spacing: -1px; }
@@ -305,6 +308,27 @@ input:focus { border-color: var(--or-fonce); }
 .recurrente { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--ligne); }
 .recurrente:last-of-type { border-bottom: none; }
 .table .points { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* ---------- Méta : recherche et choix des unités ---------- */
+.recherche-meta { display: flex; gap: 10px; margin-bottom: 12px; }
+.recherche-meta input { flex: 1; }
+#choix-unites { margin-bottom: 14px; }
+.choix-ligne { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.choix-ligne > span { width: 42px; }
+.choix-unite { background: none; border: 1px solid transparent; padding: 3px; width: 64px; cursor: pointer; color: var(--texte); }
+.choix-unite .champ { margin: 0 auto; opacity: .55; }
+.choix-unite small { display: block; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--discret); }
+.choix-unite:hover .champ, .choix-unite.choisie .champ { opacity: 1; }
+.choix-unite.choisie { border-color: var(--or); background: rgba(200, 170, 110, .12); }
+.choix-unite.choisie small { color: var(--or-clair); }
+
+/* ---------- Augments (fiche compo) ---------- */
+.augments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.augment { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--ligne); }
+.augment img, .augment-vide { width: 38px; height: 38px; flex: none; border: 1px solid var(--or-fonce); background: #050c16; }
+.augment b { display: block; color: var(--or-clair); font-weight: 600; font-size: 13px; }
+.augment small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 11.5px; color: var(--discret); line-height: 1.35; }
 
 /* ---------- Préparer ---------- */
 #choix-compo { background: #0b1626; color: var(--texte); border: 1px solid var(--or-fonce); padding: 8px 10px; font: 13px "Segoe UI", sans-serif; max-width: 460px; }

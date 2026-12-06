@@ -21,7 +21,7 @@
   <div class="barre-espace"></div>
   <button class="barre-btn" title="Réduire" onclick="pywebview.api.reduire()">
     <svg viewBox="0 0 12 12"><path d="M2 6.5h8" /></svg></button>
-  <button class="barre-btn fermer" title="Fermer" onclick="pywebview.api.fermer()">
+  <button class="barre-btn fermer" title="Fermer" onclick="app.fermer()">
     <svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg></button>
 </header>
 
@@ -91,6 +91,11 @@
         </div>
       </div>
       <div id="meta-progression" class="progression-stats cache"></div>
+      <div class="recherche-meta">
+        <input id="recherche-compo" type="search" placeholder="Rechercher une compo, un trait ou un champion…" oninput="app.chargerMeta()">
+        <button class="btn-secondaire" id="btn-mes-unites" onclick="app.basculerChoixUnites()">Trouver une compo avec mes unités</button>
+      </div>
+      <div id="choix-unites" class="carte cache"></div>
       <div id="filtres-styles" class="filtres"></div>
       <div id="style-description" class="style-description"></div>
       <div id="table-meta"></div>

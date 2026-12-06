@@ -189,11 +189,32 @@ def chronologie(lectures: list) -> list:
 
 
 # ----------------------------- 1. Économie -----------------------------
+def quetes_d_or(rounds: list) -> dict:
+    """Rounds où garder beaucoup d'or sert une quête de déblocage (ex. Pyke : niveau 7 + 85 PO en fin de combat).
+    Renvoie {stage: nom du champion} : rounds au bon niveau jusqu'au premier où le seuil d'or est atteint."""
+    from noms import deblocages
+    excuses = {}
+    for cid, q in deblocages().items():
+        if not q.get("or_min"):
+            continue
+        niveau_min = q.get("niveau_min", 1)
+        candidats = [r for r in rounds if (r["niveau"] or 0) >= niveau_min and r["or"] is not None]
+        atteint = next((r for r in candidats if r["or"] >= q["or_min"]), None)
+        if not atteint:
+            continue
+        for r in candidats:
+            excuses.setdefault(r["stage"], champion_fr(cid))
+            if r is atteint:
+                break
+    return excuses
+
+
 def analyse_economie(rounds: list, style: str) -> list:
     debut_roll, fin_roll, _ = FENETRE_ROLL[style]
     perdus, dormant = [], []
+    quetes = quetes_d_or(rounds)
     for r in rounds:
-        if r["or"] is None:
+        if r["or"] is None or r["stage"] in quetes:
             continue
         s = stage_en_nombre(r["stage"])
         roll_prevu = stage_en_nombre(debut_roll) <= s <= stage_en_nombre(fin_roll)
@@ -229,6 +250,13 @@ def analyse_economie(rounds: list, style: str) -> list:
             "Au-dessus de 50 PO, dépensez le surplus à chaque round : l'XP en priorité si un niveau approche, "
             "sinon quelques rolls.",
             r["stage"], r["capture"]))
+    if quetes:
+        nom = next(iter(quetes.values()))
+        etapes = list(quetes)
+        sortie.append(constat("Économie", 0, f"Or gardé pour débloquer {nom}",
+                              f"De {etapes[0]} à {etapes[-1]}, votre or élevé servait la quête de {nom} : "
+                              "ces rounds ne sont pas comptés comme de l'or qui dort.",
+                              stage=etapes[-1]))
     return sortie
 
 
@@ -243,7 +271,13 @@ def analyse_niveaux(rounds: list, style: str) -> list:
             atteint.setdefault(n, r)
     dernier = rounds[-1]["stage"]
     retards = []
+    quetes = quetes_d_or(rounds)   # ex. rester niveau 7 pour finir un combat avec 85 PO (Pyke)
+    fin_quete = max(quetes, key=stage_en_nombre) if quetes else None
     for niveau, repere in reperes.items():
+        r = atteint.get(niveau)
+        if fin_quete and r and stage_en_nombre(repere) <= stage_en_nombre(fin_quete) \
+                and ecart_rounds(fin_quete, r["stage"]) <= 2:
+            continue   # monté juste après avoir fini la quête : pas un retard
         r = atteint.get(niveau)
         if r:
             ecart = ecart_rounds(repere, r["stage"])
@@ -377,8 +411,11 @@ def analyse_combat(rounds: list) -> list:
         sortie.append(constat(
             "Combat", 0, "Belle série de victoires",
             f"{len(meilleure_vic)} victoires de suite de {meilleure_vic[0]['stage']} à {meilleure_vic[-1]['stage']}."))
-    # Mourir avec de l'or : à 30 PV ou moins, l'or doit servir à stabiliser.
+    # Mourir avec de l'or : à 30 PV ou moins, l'or doit servir à stabiliser (sauf or gardé pour une quête).
+    quetes = quetes_d_or(rounds)
     for r in rounds:
+        if r["stage"] in quetes:
+            continue
         if (stage_en_nombre(r["stage"]) >= 31 and r["pv"] is not None and r["pv"] <= 30
                 and r["or"] is not None and r["or"] >= 40):
             sortie.append(constat(
@@ -606,10 +643,12 @@ def suivi_boutique(liste_boutiques: list, plateau_ref: dict) -> list:
 def analyse_unites(moi: dict, rounds: list, ref: dict, table: Objets, liste_boutiques=None):
     """Compare vos traits à chaque niveau (captures) et votre plateau final (API) à la compo de référence.
     Renvoie (données pour l'onglet « Vos unités », constats)."""
+    from noms import deblocages
     mon = decrire_plateau(moi, table)
     plateau_ref = {u["id"]: u for u in ref.get("plateau", [])}
     mes = {u["id"]: u for u in mon["unites"]}
-    manquants = [u for i, u in plateau_ref.items() if i not in mes and u["part"] >= 60]
+    manquants = [{**u, "quete": deblocages().get(i, {}).get("condition")}
+                 for i, u in plateau_ref.items() if i not in mes and u["part"] >= 60]
     communs = [u for i, u in mes.items() if i in plateau_ref]
     traits_ref = set(ref.get("traits_fr", []))
     hors = [u for i, u in mes.items() if i not in plateau_ref]
@@ -683,16 +722,30 @@ def analyse_unites(moi: dict, rounds: list, ref: dict, table: Objets, liste_bout
     elif sum(1 for p in progression if p["verdict"] == "ok") >= 3:
         constats.append(constat("Unités", 0, "Traits de la compo au rendez-vous",
                                 "À chaque niveau lu, vos traits clés suivaient le plateau conseillé."))
-    if len(manquants) >= 2:
+    a_acheter = [u for u in manquants if not u["quete"]]
+    a_debloquer = [u for u in manquants if u["quete"]]
+    if len(a_acheter) >= 2:
         constats.append(constat(
             "Unités", 1, "Unités clés absentes du plateau final",
-            f"Il manquait {', '.join(u['nom'] for u in manquants)} (présentes dans au moins 60 % des plateaux "
-            f"de {ref['nom']}).",
+            f"Il manquait {', '.join(u['nom'] for u in a_acheter)} (présentes dans au moins 60 % des plateaux "
+            f"de {ref['nom']})."
+            + (f" {', '.join(u['nom'] for u in a_debloquer)} manquai{'en' if len(a_debloquer) > 1 else ''}t aussi, mais "
+               "se débloque par une quête : ce n'est pas compté comme une erreur." if a_debloquer else ""),
             "Ces unités portent les traits ou le rôle (tank, carry) qui font marcher la compo.",
             "Gardez de l'or pour les trouver en fin de partie (roll au bon niveau), et remplacez les unités hors compo."))
+    for u in a_debloquer:
+        constats.append(constat("Unités", 0, f"{u['nom']} : champion à débloquer",
+                                f"{u['nom']} fait partie de {ref['nom']} mais se débloque par une quête "
+                                f"({u['quete']}). Son absence n'est pas une erreur d'achat."))
     if carry_ref and mon_carry and carry_ref["nom"] != mon_carry["nom"] and ref.get("carrys_ids"):
         noms_ref = [champion_fr(i) for i in ref["carrys_ids"]]
-        if mon_carry["nom"] not in noms_ref:
+        quete = deblocages().get(mon_carry["id"])
+        if mon_carry["nom"] not in noms_ref and quete:
+            constats.append(constat(
+                "Unités", 0, f"Carry débloqué par quête : {mon_carry['nom']}",
+                f"Vos objets étaient sur {mon_carry['nom']}, débloqué par sa quête ({quete['condition']}). "
+                f"La compo met d'habitude ses objets sur {' ou '.join(noms_ref)} : c'est un choix, pas une erreur."))
+        elif mon_carry["nom"] not in noms_ref:
             constats.append(constat(
                 "Unités", 1, "Carry inhabituel pour cette compo",
                 f"Vos objets étaient sur {mon_carry['nom']}, alors que la compo met d'habitude ses objets sur "
@@ -820,7 +873,8 @@ def efficacite_rolls(rounds: list, liste_boutiques: list, ref: dict, moi: dict, 
                 "Avant de roller, listez les unités qui vous manquent (onglet Vos unités) et prenez-les dès qu'elles sortent.",
                 d["stage"], d["capture"]))
             break
-    chers = [u for u in cles.values() if u["cout"] >= 4 and u["nom"] not in finales]
+    from noms import deblocages
+    chers = [u for u in cles.values() if u["cout"] >= 4 and u["nom"] not in finales and u["id"] not in deblocages()]
     for d in gros:
         if chers and d["niveau"] and d["niveau"] < 8 and style.startswith("Fast"):
             constats.append(constat(

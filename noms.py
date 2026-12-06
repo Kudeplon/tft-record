@@ -104,6 +104,18 @@ def champion_canonique(texte_lu: str):
     return noms[proches[0]] if proches else None
 
 
+_DEBLOCAGES = None
+
+
+def deblocages() -> dict:
+    """{identifiant: {condition, type, niveau_min?, or_min?}} : champions débloqués par une quête (donnees/deblocages.json)."""
+    global _DEBLOCAGES
+    if _DEBLOCAGES is None:
+        f = Path(__file__).resolve().parent / "donnees" / "deblocages.json"
+        _DEBLOCAGES = json.loads(f.read_text(encoding="utf-8"))["champions"] if f.exists() else {}
+    return _DEBLOCAGES
+
+
 def couts_officiels() -> dict:
     """{identifiant: coût en PO} d'après Data Dragon (coûts 1 à 5 seulement)."""
     return {k: v["cout"] for k, v in _donnees_champions()["champions"].items() if v.get("cout") in (1, 2, 3, 4, 5)}

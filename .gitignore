@@ -12,6 +12,7 @@ donnees/traits_unites.json
 
 # Icônes des champions : téléchargées depuis Data Dragon par icones_champions.py
 interface/champions/
+interface/augments/
 
 # Python / système
 __pycache__/

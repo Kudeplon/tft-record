@@ -45,6 +45,7 @@ const app = {
       <p class="discret petit" style="margin:8px 0 22px">Niveaux du début : estimation tft-record (unités pas chères qui partagent les traits de la compo,
         d'après les traits déduits des plateaux de l'API). Les derniers niveaux reprennent le plateau final des joueurs.
         Prenez ce qui sort dans votre boutique en suivant ces traits.</p>` : ""}
+      ${augmentsHtml(c.augments)}
       <h3>Unités à jouer</h3>
       ${plateau.length ? `<div class="fiche-unites">${plateau.map((u) => `
         <div class="fiche-unite ${u.carry ? "carry" : ""}">${champ(u, "grand")}
@@ -60,8 +61,17 @@ const app = {
   },
   fermerFiche() { $("#fiche").classList.add("cache"); },
 
+  fermer() {
+    const e = this.etat || {};
+    const enCours = e.etat === "analyse" || Object.keys(e.analyses || {}).length;
+    if (enCours && !confirm("Une analyse est en cours. Si vous fermez maintenant, elle reprendra au prochain démarrage de tft-record.\n\nFermer quand même ?")) return;
+    if (e.etat === "enregistrement" && !confirm("Une partie est en cours d'enregistrement. Fermer quand même ?")) return;
+    this.api.fermer();
+  },
+
   async demarrer() {
     this.api = window.pywebview.api;
+    this.api.champions().then((c) => { this.champions = c.champions; this.deblocages = c.deblocages; });
     document.addEventListener("keydown", (e) => {
       const ouvert = this.revoir && $("#onglet-revoir") && !$("#onglet-revoir").classList.contains("cache")
         && $("#page-analyse").classList.contains("visible");
@@ -93,7 +103,13 @@ const app = {
   // ---------------- État de l'enregistreur ----------------
   async rafraichir() {
     const e = await this.api.etat();
+    // Une partie commence : on affiche la Méta (stats générales, rien n'est lu dans la partie en cours).
+    if (e.etat === "enregistrement" && this.etat.etat && this.etat.etat !== "enregistrement") this.page("meta");
+    // La partie vient de finir : on montre tout de suite l'analyse automatique en cours (avec sa progression).
+    const auto = e.etat === "analyse" && e.analyse && e.analyse.partie;
+    const avant = this.etat;
     this.etat = e;
+    if (auto && !(avant.etat === "analyse" && avant.analyse && avant.analyse.partie === auto)) this.ouvrirAnalyse(auto);
     const textes = {
       arrete: ["Enregistreur arrêté", "Cliquez sur Démarrer pour enregistrer vos prochaines parties.", "", "Arrêté"],
       jeu_ferme: ["En attente de TFT", "Lancez TFT : l'enregistrement démarre tout seul dès qu'une partie commence.", "attente", "En attente de TFT"],
@@ -328,6 +344,9 @@ const app = {
       $("#analyse").innerHTML = `<div class="vide-etat">Cette partie est en cours d'enregistrement : l'analyse s'affichera à la fin.</div>`;
       return;
     }
+    // Déjà en cours d'analyse (automatique en fin de partie, ou reprise au démarrage) : on suit sa progression.
+    const auto = this.etat.etat === "analyse" && this.etat.analyse && this.etat.analyse.partie === nom;
+    if (!refaire && (auto || (this.etat.analyses && this.etat.analyses[nom]))) return;
     await this.api.analyser(nom, !!refaire);
   },
 
@@ -454,8 +473,46 @@ const app = {
     const f = this.filtreStyle;
     $("#style-description").innerHTML = f === "Tous" ? "Toutes les compos, classées par place moyenne (plus c'est bas, mieux c'est)."
       : `${esc(c.descriptions[f])} Gros roll habituel : de ${c.fenetres[f][0]} à ${c.fenetres[f][1]}, niveau ${c.fenetres[f][2]}.`;
-    const liste = c.donnees.compos.filter((x) => f === "Tous" || x.style === f);
-    $("#table-meta").innerHTML = liste.length ? tableCompos(liste, false) : `<div class="vide-etat">Aucune compo de ce style n'est assez jouée en ce moment.</div>`;
+    // Recherche texte : nom de la compo, traits, unités (accents et majuscules ignorés).
+    const simple = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const q = simple($("#recherche-compo").value.trim());
+    const texte = (x) => simple([x.nom, ...(x.traits_fr || []), ...(x.plateau || []).map((u) => u.nom), ...(x.unites || [])].join(" "));
+    let liste = c.donnees.compos.filter((x) => (f === "Tous" || x.style === f) && (!q || q.split(/\s+/).every((m) => texte(x).includes(m))));
+    // Avec vos unités : compos classées par nombre de vos unités qu'elles utilisent (plateau final + plateaux par niveau).
+    const choisies = this.unitesChoisies || new Set();
+    if (choisies.size) {
+      liste = liste.map((x) => {
+        const ids = new Set([...(x.plateau || []).map((u) => u.id), ...(x.niveaux || []).flatMap((e) => e.unites.map((u) => u.id))]);
+        return { ...x, correspond: [...choisies].filter((i) => ids.has(i)).length };
+      }).filter((x) => x.correspond > 0).sort((a, b) => b.correspond - a.correspond || a.place_moy - b.place_moy);
+    }
+    $("#table-meta").innerHTML = liste.length ? tableCompos(liste, false)
+      : `<div class="vide-etat">${q || choisies.size ? "Aucune compo ne correspond à votre recherche." : "Aucune compo de ce style n'est assez jouée en ce moment."}</div>`;
+  },
+
+  basculerChoixUnites() {
+    const bloc = $("#choix-unites");
+    bloc.classList.toggle("cache");
+    if (!bloc.classList.contains("cache")) this.dessinerChoixUnites();
+  },
+
+  dessinerChoixUnites() {
+    const choisies = this.unitesChoisies || (this.unitesChoisies = new Set());
+    const parCout = {};
+    (this.champions || []).forEach((u) => (parCout[u.cout] = parCout[u.cout] || []).push(u));
+    $("#choix-unites").innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span>Cliquez sur les unités que vous avez : les compos qui les utilisent le plus remontent en tête.</span>
+        <button class="btn-secondaire" onclick="app.unitesChoisies.clear();app.dessinerChoixUnites();app.chargerMeta()">Tout effacer</button></div>
+      ${Object.entries(parCout).map(([cout, us]) => `<div class="choix-ligne"><span class="discret petit">${cout} PO</span>
+        ${us.map((u) => `<button class="choix-unite ${choisies.has(u.id) ? "choisie" : ""}" onclick="app.choisirUnite('${u.id}')">${champ(u, "")}<small>${esc(u.nom)}</small></button>`).join("")}</div>`).join("")}`;
+  },
+
+  choisirUnite(id) {
+    const s = this.unitesChoisies;
+    if (s.has(id)) s.delete(id); else s.add(id);
+    this.dessinerChoixUnites();
+    this.chargerMeta();
   },
 
   async majStats() {
@@ -526,9 +583,27 @@ function constatHtml(c, i) {
 /* Icône d'un champion : cadre coloré selon le coût, étoiles au-dessus, liseré doré pour le carry. */
 function champ(u, taille) {
   const et = Math.round(u.etoiles || 1);
-  return `<div class="champ ${taille || ""} cout-${u.cout || 1} ${u.carry ? "carry" : ""}" title="${esc(u.nom)} (${u.cout} PO)${u.carry ? " · carry" : ""}">
+  const q = app.deblocages && app.deblocages[u.id];
+  return `<div class="champ ${taille || ""} cout-${u.cout || 1} ${u.carry ? "carry" : ""}" title="${esc(u.nom)} (${u.cout} PO)${u.carry ? " · carry" : ""}${q ? " · à débloquer : " + esc(q.condition) : ""}">
     ${et >= 2 ? `<span class="etoiles">${"★".repeat(et)}</span>` : ""}
+    ${q ? `<span class="quete" aria-label="à débloquer par une quête">🔒</span>` : ""}
     <img src="champions/${encodeURIComponent(u.id)}.png" alt="" onerror="this.style.visibility='hidden'"></div>`;
+}
+
+/* Fiche compo : augments qui vont avec la compo, par catégorie (déduits de leur description officielle). */
+function augmentsHtml(aug) {
+  if (!aug) return "";
+  const groupes = [["traits", "Pour les traits de la compo"], ["objets", "Pour les objets de la compo"], ["style", "Pour ce style de jeu"]]
+    .filter(([k]) => aug[k] && aug[k].length);
+  if (!groupes.length) return "";
+  return `<h3>Augments qui vont avec cette compo</h3>
+    <div class="augments">${groupes.map(([k, titre]) => `<div><div class="surtitre" style="margin-bottom:6px">${titre}</div>
+      ${aug[k].map((a) => `<div class="augment" title="${esc(a.description)}">
+        ${a.image ? `<img src="augments/${encodeURIComponent(a.image)}" alt="" onerror="this.style.visibility='hidden'">` : `<span class="augment-vide"></span>`}
+        <div><b>${esc(a.nom)}</b><small>${esc(a.description)}</small></div></div>`).join("")}</div>`).join("")}</div>
+    <p class="discret petit" style="margin:6px 0 22px">Choisis d'après la description officielle de chaque augment (liste Data Dragon de Riot).
+      L'API Riot ne dit pas quels augments sont pris dans ce set : ce ne sont pas des statistiques de victoire.
+      Survolez un augment pour lire sa description entière.</p>`;
 }
 
 /* Traits (« famille ») d'une unité, en petit sous son nom. */
@@ -711,7 +786,7 @@ function tableCompos(liste, avecObjets) {
     ${avecObjets ? "<th>Objets clés possibles</th>" : ""}</tr></thead><tbody>
     ${liste.map((c, i) => `<tr class="cliquable ${c.jouee ? "jouee" : ""}" onclick="app.ouvrirFiche(${debut + i})" title="Voir les unités de la compo">
       <td class="rang">${i + 1}</td><td>${badgeStyle(c.style)}</td>
-      <td><div class="nom-compo" style="margin-bottom:${c.plateau && c.plateau.length ? 12 : 0}px">${esc(c.nom)}${c.jouee ? ` <span class="etiquette stage">votre compo</span>` : ""}</div>
+      <td><div class="nom-compo" style="margin-bottom:${c.plateau && c.plateau.length ? 12 : 0}px">${esc(c.nom)}${c.jouee ? ` <span class="etiquette stage">votre compo</span>` : ""}${c.correspond ? ` <span class="etiquette stage">${c.correspond} de vos unités</span>` : ""}</div>
         ${c.plateau && c.plateau.length ? champsHtml(c.plateau) : `<div class="unites">${esc((c.unites || []).join(", "))}</div>`}</td>
       <td>${c.place_moy.toFixed(2)}</td>
       <td><span class="barre-top4"><i style="width:${c.top4}%"></i></span>${Math.round(c.top4)} %</td>

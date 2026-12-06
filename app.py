@@ -127,19 +127,38 @@ class Api:
             for f in ("analyse.json", "riot.json"):
                 (dossier / f).unlink(missing_ok=True)
 
-        def tache():
-            import analyse
-            self._analyses[partie] = {"fait": 0, "total": 1}
-            try:
-                analyse.analyser_partie(dossier, lambda f, t: self._analyses.__setitem__(partie, {"fait": f, "total": t}))
-            except Exception as e:
-                E.log(f"Analyse impossible : {e}")
-            finally:
-                self._analyses.pop(partie, None)
-                _js(f"app.analyseTerminee({json.dumps(partie)})")
-
-        threading.Thread(target=tache, daemon=True).start()
+        threading.Thread(target=self._analyser_maintenant, args=(partie,), daemon=True).start()
         return True
+
+    def _analyser_maintenant(self, partie, automatique=False):
+        """Analyse une partie (bloquant), progression visible dans etat()['analyses']."""
+        import analyse
+        self._analyses[partie] = {"fait": 0, "total": 1}
+        try:
+            analyse.analyser_partie(PARTIES / partie,
+                                    lambda f, t: self._analyses.__setitem__(partie, {"fait": f, "total": t}))
+            if automatique:
+                E.log(f"Analyse reprise et terminée : {partie}")
+        except Exception as e:
+            E.log(f"Analyse impossible : {e}")
+        finally:
+            self._analyses.pop(partie, None)
+            _js(f"app.analyseTerminee({json.dumps(partie)}, {'true' if automatique else 'false'})")
+
+    def rattraper(self):
+        """Au démarrage : analyse les parties enregistrées mais jamais analysées (application fermée pendant l'analyse…)."""
+        if getattr(self, "_rattrapage", None):
+            return self._rattrapage
+        def tache():
+            for d in sorted(PARTIES.glob("partie_*")):
+                if (not d.is_dir() or (d / "analyse.json").exists() or d.name in self._analyses
+                        or d.name == E.ETAT.get("partie") or not any(d.glob("*.jpg"))):
+                    continue
+                E.log(f"Partie pas encore analysée : {d.name}, analyse en cours...")
+                self._analyser_maintenant(d.name, automatique=True)
+        self._rattrapage = threading.Thread(target=tache, daemon=True)
+        self._rattrapage.start()
+        return self._rattrapage
 
     def image(self, partie, capture, largeur=960):
         """Une capture de la partie, réduite, en data URL."""
@@ -173,9 +192,21 @@ class Api:
     # ---------- Méta ----------
     def compos(self):
         from styles import DESCRIPTION, FENETRE_ROLL, REPERES_NIVEAUX
-        return {"donnees": _lire_json(COMPOS), "descriptions": DESCRIPTION,
+        import augments
+        donnees = _lire_json(COMPOS)
+        for c in (donnees or {}).get("compos", []):
+            c["augments"] = augments.pour_compo(c)   # déduits des descriptions officielles (pas de stats)
+        return {"donnees": donnees, "descriptions": DESCRIPTION,
                 "fenetres": {k: list(v) for k, v in FENETRE_ROLL.items()},
                 "reperes": {k: {str(n): s for n, s in v.items()} for k, v in REPERES_NIVEAUX.items()}}
+
+    def champions(self):
+        """Champions du set (Data Dragon) et conditions de déblocage par quête, pour l'interface."""
+        from noms import _donnees_champions, deblocages
+        return {"champions": [{"id": k, "nom": v["nom"], "cout": v["cout"]}
+                              for k, v in sorted(_donnees_champions()["champions"].items(),
+                                                 key=lambda x: (x[1]["cout"], x[1]["nom"]))],
+                "deblocages": deblocages()}
 
     def recettes(self):
         """{nom français de l'objet: [composants en français]} pour la page Préparer."""
@@ -294,6 +325,7 @@ def main():
         background_color="#010A13")
     fenetre.events.shown += _habiller_fenetre
     api.demarrer()   # l'enregistreur démarre avec l'application
+    fenetre.events.loaded += api.rattraper   # puis on reprend les analyses interrompues
     webview.start(debug="--debug" in sys.argv)
     E.ARRET.set()
 
