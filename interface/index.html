@@ -71,10 +71,11 @@
     <section id="page-historique" class="page">
       <div class="entete-page">
         <div><div class="surtitre">Vos parties</div><h2>Historique</h2></div>
-        <p class="discret">Les parties de plus de 7 jours sont supprimées automatiquement (15 parties au maximum).</p>
+        <div style="text-align:right"><div id="histo-compteurs" class="surtitre"></div>
+          <p class="discret" style="margin:6px 0 0">Les parties de plus de 7 jours sont supprimées automatiquement (15 parties au maximum).</p></div>
       </div>
       <div class="onglets">
-        <button class="onglet actif" data-histo="parties" onclick="app.ongletHistorique('parties')">Parties enregistrées</button>
+        <button class="onglet actif" data-histo="parties" onclick="app.ongletHistorique('parties')">Classées et normales</button>
         <button class="onglet" data-histo="duo" onclick="app.ongletHistorique('duo')">Double Up</button>
       </div>
       <div id="histo-parties"><div id="liste-parties" class="liste-parties"></div></div>

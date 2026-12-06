@@ -39,6 +39,7 @@ const app = {
         <div><b>${Math.round(c.top4)} %</b><span>Top 4</span></div>
         ${c.niveau_moy ? `<div><b>${c.niveau_moy}</b><span>Niveau final moyen</span></div>` : ""}
       </div>
+      ${placementHtml(c, "fiche")}
       ${c.niveaux && c.niveaux.length ? `
       <h3>Comment y aller, niveau par niveau</h3>
       ${niveauxHtml(c.niveaux)}
@@ -224,6 +225,8 @@ const app = {
             : `<span class="discret">Rien encore : jouez quelques parties avec l'enregistreur lancé.</span>`}</div>
         </div>
       </div>
+      <div class="section-titre"><h2><span class="num">5</span>Placement</h2><span class="discret">où poser vos unités, niveau par niveau</span></div>
+      ${placementHtml(compo, "preparer")}
       <p class="discret petit" style="margin-top:18px">À lire avant la partie. tft-record n'affiche rien pendant la partie (règles de Riot).</p>`;
   },
 
@@ -237,9 +240,10 @@ const app = {
     await this.chargerCompos();   // pour ouvrir la fiche méta d'une compo
     const p = await this.api.profil(this.filtreProfil || "Classées");
     $("#profil-joueur").textContent = p.joueur || "Votre profil";
-    const filtres = (p.nb_files ? `<div class="filtres" style="margin-bottom:18px">${["Classées", "Normales"].map((f) =>
-      `<button class="filtre ${f === p.filtre ? "actif" : ""}" onclick="app.filtreProfil='${f}';app.chargerProfil()">${f} <span class="discret">${p.nb_files[f]}</span></button>`).join("")}
-      <button class="filtre" onclick="app.page('historique');app.ongletHistorique('duo')">Double Up <span class="discret">${p.nb_files["Double Up"]}</span> →</button></div>` : "");
+    const filtres = (p.nb_files ? `<div class="filtres" style="margin-bottom:18px">${["Classées", "Normales", "Double Up"].map((f) =>
+      `<button class="filtre ${f === p.filtre ? "actif" : ""}" onclick="app.filtreProfil='${f}';app.chargerProfil()">${f} <span class="discret">${p.nb_files[f]}</span></button>`).join("")}</div>` : "");
+    const duo = p.filtre === "Double Up";
+    const top = duo ? "Top 2" : "Top 4";
     if (!p.en_cours) $("#profil-maj").textContent = p.maj ? "Parties lues le " + p.maj : "";
     const g = p.global;
     const tuile = (val, lib, sous) => `<div class="carte tuile"><b>${val}</b><span>${lib}</span>${sous ? `<small>${sous}</small>` : ""}</div>`;
@@ -247,17 +251,21 @@ const app = {
     $("#profil").innerHTML = filtres + `
       ${g ? `
       <div class="tuiles">
-        ${tuile(g.n, "Parties ce set", p.filtre === "Normales" ? "normales" : "classées")}
-        ${tuile(g.place_moy.toFixed(2).replace(".", ","), "Place moyenne", "")}
-        ${tuile(g.top4 + " %", "Top 4", "")}
-        ${tuile(g.victoires, "Victoires", "")}
+        ${tuile(g.n, "Parties ce set", p.filtre.toLowerCase())}
+        ${tuile(g.place_moy.toFixed(2).replace(".", ","), duo ? "Place d'équipe moyenne" : "Place moyenne", duo ? "sur 4 équipes" : "")}
+        ${tuile(g.top4 + " %", duo ? "Top 2 (victoire)" : "Top 4", "")}
+        ${tuile(g.victoires, duo ? "1res places d'équipe" : "Victoires", "")}
       </div>
-      <div class="section-titre"><h2>Vos dernières places</h2><span class="discret">de la plus ancienne à la plus récente</span></div>
+      <div class="section-titre"><h2>${duo ? "Vos dernières places d'équipe" : "Vos dernières places"}</h2><span class="discret">de la plus ancienne à la plus récente</span></div>
       <div class="suite-places">${p.dernieres.map((d) => `<div title="${esc(d.date)} · ${esc(d.file)}">${placeHex(d.placement, true)}<small>${esc(d.date.slice(0, 5))}</small></div>`).join("")}</div>
       <div class="section-titre"><h2>Vos compos</h2><span class="discret">regroupées sur la compo méta la plus proche · cliquez pour voir la fiche</span></div>
-      ${tableMesCompos(p.compos)}
+      ${tableMesCompos(p.compos, duo)}
+      ${duo && p.partenaires.length ? `<div class="section-titre"><h2>Vos partenaires</h2></div>
+      <table class="table"><thead><tr><th>Partenaire</th><th>Parties</th><th>Place d'équipe moy.</th><th>Top 2</th></tr></thead><tbody>
+        ${p.partenaires.map((x) => `<tr><td><b>${esc(x.nom)}</b></td><td>${x.n}</td><td>${x.place_moy.toFixed(2)}</td>
+          <td><span class="barre-top4"><i style="width:${x.top4}%"></i></span>${x.top4} %</td></tr>`).join("")}</tbody></table>` : ""}
       <div class="section-titre"><h2>Par style de jeu</h2></div>
-      <table class="table"><thead><tr><th>Style</th><th>Parties</th><th>Place moy.</th><th>Top 4</th></tr></thead><tbody>
+      <table class="table"><thead><tr><th>Style</th><th>Parties</th><th>Place moy.</th><th>${top}</th></tr></thead><tbody>
         ${p.styles.map((s) => `<tr><td>${badgeStyle(s.style)}</td><td>${s.n}</td><td>${s.place_moy.toFixed(2)}</td>
           <td><span class="barre-top4"><i style="width:${s.top4}%"></i></span>${s.top4} %</td></tr>`).join("")}
       </tbody></table>`
@@ -282,40 +290,28 @@ const app = {
   // ---------------- Double Up ----------------
   async chargerDuo() {
     const d = await this.api.double_up();
-    if (!d.en_cours) $("#duo-maj").textContent = d.maj ? "Parties lues le " + d.maj : "";
-    const s = d.stats;
-    const tuile = (val, lib, sous) => `<div class="carte tuile"><b>${val}</b><span>${lib}</span>${sous ? `<small>${sous}</small>` : ""}</div>`;
-    const joueur = (j) => j ? `<div><b style="color:var(--or-clair)">${esc(j.nom || "Vous")}</b> <span class="discret">${j.placement ? j.placement + "e" : ""}</span>
-      <div class="discret petit">${esc((j.traits || []).join(" · ") || "—")}${j.carry ? " — " + esc(j.carry) : ""}</div></div>` : "—";
-    $("#duo").innerHTML = s ? `
-      <div class="tuiles">
-        ${tuile(s.n, "Parties en duo", "ce set")}
-        ${tuile(s.place_moy.toFixed(2).replace(".", ","), "Place d'équipe moyenne", "sur 4 équipes")}
-        ${tuile(s.top2 + " %", "Top 2 (victoire)", "")}
-        ${tuile(s.victoires, "1res places", "")}
-        ${tuile(String(s.communes_moy).replace(".", ","), "Unités en commun", "en moyenne avec le partenaire")}
-      </div>
-      ${d.partenaires.length ? `<div class="section-titre"><h2>Vos partenaires</h2></div>
-      <table class="table"><thead><tr><th>Partenaire</th><th>Parties</th><th>Place d'équipe moy.</th><th>Top 2</th></tr></thead><tbody>
-        ${d.partenaires.map((x) => `<tr><td><b>${esc(x.nom)}</b></td><td>${x.n}</td><td>${x.place_moy.toFixed(2)}</td>
-          <td><span class="barre-top4"><i style="width:${x.top2}%"></i></span>${x.top2} %</td></tr>`).join("")}</tbody></table>` : ""}
-      <div class="section-titre"><h2>Erreurs de duo qui reviennent</h2><span class="discret">${d.analysees.length} partie${d.analysees.length > 1 ? "s" : ""} Double Up enregistrée${d.analysees.length > 1 ? "s" : ""} et analysée${d.analysees.length > 1 ? "s" : ""}</span></div>
-      ${d.analysees.length ? `<div class="carte">${d.recurrentes.length ? d.recurrentes.map((e) => `<div class="recurrente">
-          <span class="note ${e.gravite === 2 ? "rouge" : "orange"}"><b>${e.gravite === 2 ? "✕" : "!"}</b>${e.parties} partie${e.parties > 1 ? "s" : ""}</span>
-          <span class="etiquette">${esc(e.categorie)}</span><span>${esc(e.titre)}</span></div>`).join("") : `<span class="note vert"><b>✓</b>aucune erreur qui revient</span>`}</div>
-        <table class="table" style="margin-top:14px"><thead><tr><th>Partie</th><th>Équipe</th><th>Partenaire</th><th>Notes</th><th>Axe de progrès</th></tr></thead><tbody>
-          ${d.analysees.map((r) => `<tr class="cliquable" onclick="app.ouvrirAnalyse('${r.partie}')"><td class="discret">${esc(r.date)}</td>
-            <td>${placeHex(r.equipe_place, true)}</td><td>${esc(r.partenaire || "—")}</td>
-            <td><div class="points">${notesHtml(r.notes, false)}</div></td><td class="discret">${esc(r.axe || "—")}</td></tr>`).join("")}</tbody></table>`
-        : `<div class="vide-etat">Pas encore de partie Double Up enregistrée et analysée.</div>`}
-      <div class="section-titre"><h2>Vos dernières parties en duo</h2><span class="discret">lues dans l'API Riot</span></div>
-      <table class="table"><thead><tr><th>Date</th><th>Équipe</th><th>Vous</th><th>Partenaire</th><th>Unités en commun</th></tr></thead><tbody>
+    $("#duo-maj").textContent = d.en_cours ? "Mise à jour : " + d.en_cours : d.maj ? "Parties lues le " + d.maj : "";
+    const compo = (j) => `<div class="nom-compo" style="margin-bottom:8px">${esc((j.traits || []).join(" · ") || "Compo inconnue")}${j.carry ? " — " + esc(j.carry) : ""}</div>${champsHtml(j.unites)}`;
+    const enregistrees = (await this.api.parties()).filter((p) => p.file === "Double Up");
+    $("#duo").innerHTML = (enregistrees.length ? `<div class="section-titre" style="margin-top:0"><h2>Parties Double Up enregistrées</h2><span class="discret">cliquez pour ouvrir l'analyse</span></div>
+      <div class="liste-parties">${partiesHtml(enregistrees)}</div>
+      <div class="section-titre"><h2>Compos jouées en Double Up</h2></div>` : "") + (d.parties.length ? `
+      <p class="discret" style="margin-top:0">Les compos jouées par vous et votre partenaire à chaque partie Double Up (lues dans l'API Riot).
+        Les statistiques sont dans Profil → Double Up.</p>
+      <table class="table"><thead><tr><th>Partie</th><th>Équipe</th><th>Votre compo</th><th>Compo du partenaire</th><th>En commun</th></tr></thead><tbody>
         ${d.parties.map((p) => `<tr><td class="discret">${esc(p.date)}</td><td>${placeHex(p.equipe_place, true)}</td>
-          <td>${joueur({ nom: "Vous", placement: p.placement, traits: p.traits, carry: p.carry })}</td><td>${joueur(p.partenaire)}</td>
+          <td>${compo(p)}<div class="discret petit" style="margin-top:6px">Vous : ${p.placement}e ${badgeStyle(p.style)}</div></td>
+          <td>${p.partenaire ? compo(p.partenaire) + `<div class="discret petit" style="margin-top:6px">${esc(p.partenaire.nom)} : ${p.partenaire.placement}e</div>` : "—"}</td>
           <td class="${p.communes.length >= 3 ? "rouge-texte" : "discret"}">${p.communes.length ? esc(p.communes.join(", ")) : "aucune"}</td></tr>`).join("")}
-      </tbody></table>
-      <p class="discret petit" style="margin-top:18px">Place d'équipe : 1 à 4. Top 2 = victoire en Double Up. Les compos de la méta viennent des parties classées solo.</p>`
-      : `<div class="vide-etat">Aucune partie Double Up lue ce set. Vos parties sont lues dans l'API Riot à chaque ouverture de l'application, et après chaque partie.</div>`;
+      </tbody></table>`
+      : `<div class="vide-etat">Aucune partie Double Up lue ce set. Vos parties sont lues dans l'API Riot à chaque ouverture de l'application et à chaque fin d'enregistrement.</div>`);
+  },
+
+  voirPlacement(cle, i) {
+    const p = (this.placements || {})[cle];
+    if (!p || !p[i]) return;
+    document.querySelectorAll(`[data-placement="${cle}"] .filtre`).forEach((b, j) => b.classList.toggle("actif", j === i));
+    $(`#placement-${cle}`).innerHTML = plateauHexHtml(p[i].placement, p[i].unites);
   },
 
   async choisirAugment(i) {
@@ -359,18 +355,13 @@ const app = {
   },
 
   async chargerHistorique() {
-    const parties = await this.api.parties();
-    $("#liste-parties").innerHTML = parties.length ? parties.map((p) => `
-      <div class="partie" onclick="app.ouvrirAnalyse('${p.nom}')">
-        ${placeHex(p.placement, true)}
-        <div><div>${esc(p.date)}</div><div class="discret petit">${p.duree_min ? p.duree_min + " min · " : ""}${p.captures} captures</div></div>
-        <div><div class="compo">${p.en_cours ? "Partie en cours d'enregistrement…" : p.analysee ? esc(compoTexte(p)) : "Pas encore analysée"}</div>
-          ${p.unites && p.unites.length ? `<div style="margin:12px 0 6px">${champsHtml(p.unites)}</div>` : ""}
-          <div class="axe-ligne">${p.axe ? "Axe de progrès : " + esc(p.axe) : p.analysee ? "" : "Cliquez pour lancer l'analyse"}</div></div>
-        <div>${badgeStyle(p.style)}</div>
-        <div class="points">${p.notes ? notesHtml(p.notes, false) : ""}</div>
-      </div>`).join("")
-      : `<div class="vide-etat">Aucune partie enregistrée pour l'instant.</div>`;
+    const toutes = await this.api.parties();
+    const parties = toutes.filter((p) => p.file !== "Double Up");
+    const n = (f) => toutes.filter((p) => p.file === f).length;
+    $("#histo-compteurs").innerHTML = `${n("Classée")} classée${n("Classée") > 1 ? "s" : ""} · ${n("Normale")} normale${n("Normale") > 1 ? "s" : ""} · ${n("Double Up")} Double Up`;
+    $("#liste-parties").innerHTML = parties.length ? partiesHtml(parties)
+      : `<div class="vide-etat">Aucune partie classée ou normale enregistrée pour l'instant.</div>`;
+    if (!$("#histo-duo").classList.contains("cache")) this.chargerDuo();
   },
 
   // ---------------- Analyse ----------------
@@ -827,9 +818,9 @@ function champsHtml(unites, taille) {
 }
 
 /* Profil : vos compos face à la méta. La fiche s'ouvre si la compo existe dans les stats. */
-function tableMesCompos(liste) {
+function tableMesCompos(liste, duo) {
   const meta = (app.compos && app.compos.donnees && app.compos.donnees.compos) || [];
-  return `<table class="table"><thead><tr><th>Compo</th><th>Parties</th><th>Votre place</th><th>Méta</th><th>Top 4</th><th>Unités clés souvent absentes</th></tr></thead><tbody>
+  return `<table class="table"><thead><tr><th>Compo</th><th>Parties</th><th>${duo ? "Place d'équipe" : "Votre place"}</th>${duo ? "" : "<th>Méta</th>"}<th>${duo ? "Top 2" : "Top 4"}</th><th>Unités clés souvent absentes</th></tr></thead><tbody>
     ${liste.map((c) => {
       const fiche = meta.find((m) => m.nom === c.nom);
       let i = null;
@@ -842,7 +833,7 @@ function tableMesCompos(liste) {
         <td><div class="nom-compo" style="margin-bottom:10px">${esc(c.nom)} ${badgeStyle(c.style)}</div>${champsHtml(c.unites)}
           ${c.carrys.length ? `<div class="discret petit" style="margin-top:6px">Votre carry : ${esc(c.carrys.join(", "))}</div>` : ""}</td>
         <td>${c.n}</td><td><b>${c.place_moy.toFixed(2)}</b><div class="mini-places">${c.places.map((p) => placeHex(p, true)).join("")}</div></td>
-        <td>${verdict}</td>
+        ${duo ? "" : `<td>${verdict}</td>`}
         <td><span class="barre-top4"><i style="width:${c.top4}%"></i></span>${c.top4} %</td>
         <td class="unites">${c.manquants.length ? esc(c.manquants.map((u) => `${u.nom} (${u.fois}×)`).join(", ")) : `<span class="discret">—</span>`}</td></tr>`;
     }).join("")}</tbody></table>`;
@@ -962,4 +953,58 @@ function duoHtml(duo) {
       ${duo.equipes.map((e) => `<tr class="${e.vous ? "jouee" : ""}"><td>${placeHex(e.place, true)}</td><td>${e.joueurs.map((j) =>
         `<div><b>${esc(j.nom)}</b> <span class="discret">niv. ${j.niveau} · ${esc(j.traits.slice(0, 2).join(" · "))}${j.carry ? " — " + esc(j.carry) : ""}</span></div>`).join("")}</td></tr>`).join("")}
     </tbody></table>`;
+}
+
+
+/* Liste des parties enregistrées (Historique), avec le type de partie. */
+function partiesHtml(parties) {
+  return parties.map((p) => `
+      <div class="partie" onclick="app.ouvrirAnalyse('${p.nom}')">
+        ${p.file === "Double Up" && p.equipe_place ? placeHex(p.equipe_place, true) : placeHex(p.placement, true)}
+        <div><div>${esc(p.date)}</div><div class="discret petit">${p.duree_min ? p.duree_min + " min · " : ""}${p.captures} captures</div>
+          ${p.file ? `<span class="etiquette file-${p.file === "Classée" ? "classee" : p.file === "Normale" ? "normale" : "duo"}">${esc(p.file)}</span>` : ""}</div>
+        <div><div class="compo">${p.en_cours ? "Partie en cours d'enregistrement…" : p.analysee ? esc(compoTexte(p)) : "Pas encore analysée"}</div>
+          ${p.unites && p.unites.length ? `<div style="margin:12px 0 6px">${champsHtml(p.unites)}</div>` : ""}
+          <div class="axe-ligne">${p.axe ? "Axe de progrès : " + esc(p.axe) : p.analysee ? "" : "Cliquez pour lancer l'analyse"}</div></div>
+        <div>${badgeStyle(p.style)}</div>
+        <div class="points">${p.notes ? notesHtml(p.notes, false) : ""}</div>
+      </div>`).join("");
+}
+
+
+/* Placement conseillé : plateau de 4 rangées x 7 cases hexagonales, pour chaque niveau et le plateau final. */
+function placementHtml(c, cle) {
+  const etapes = (c.niveaux || []).filter((e) => e.placement && e.placement.length)
+    .map((e) => ({ titre: "Niveau " + e.niveau, placement: e.placement, unites: e.unites }));
+  if (c.placement && c.placement.length) etapes.push({ titre: "Plateau final", placement: c.placement, unites: c.plateau });
+  if (!etapes.length) return "";
+  (app.placements = app.placements || {})[cle] = etapes;
+  const i = etapes.length - 1;
+  return `<div class="placement" data-placement="${cle}">
+    <div class="filtres" style="margin-bottom:12px">${etapes.map((e, j) => `<button class="filtre ${j === i ? "actif" : ""}" onclick="app.voirPlacement('${cle}', ${j})">${esc(e.titre)}</button>`).join("")}</div>
+    <div class="placement-corps"><div id="placement-${cle}">${plateauHexHtml(etapes[i].placement, etapes[i].unites)}</div>
+      <div class="placement-legende">
+        <div><i class="role-tank"></i>Tanks devant, face à l'adversaire</div>
+        <div><i class="role-carry"></i>Carrys : à distance dans le coin, au corps à corps derrière les tanks</div>
+        <div><i class="role-soutien"></i>Autres unités à distance, à côté du carry</div>
+        <p class="discret petit">Placement calculé par tft-record (l'API Riot ne donne pas les positions) : rôle d'après les objets
+          des meilleurs joueurs, portée d'après les données officielles. Adaptez-le aux plateaux adverses : mettez votre carry
+          du côté opposé à leur carry ou à leurs assassins.</p></div></div></div>`;
+}
+
+function plateauHexHtml(placement, unites) {
+  const par = {};
+  placement.forEach((p) => { par[p.rangee + "," + p.colonne] = p; });
+  const info = Object.fromEntries((unites || []).map((u) => [u.id, u]));
+  let html = `<div class="plateau-hex"><div class="plateau-sens">▲ adversaire</div>`;
+  for (let r = 0; r < 4; r++) {
+    html += `<div class="rangee-hex ${r % 2 ? "decalee" : ""}">`;
+    for (let col = 0; col < 7; col++) {
+      const p = par[r + "," + col];
+      const u = p && { ...(info[p.id] || {}), id: p.id, nom: p.nom };
+      html += `<div class="case-hex ${p ? "role-" + p.role : ""}" title="${p ? esc(p.nom) : ""}">${u ? champ(u, "petit") : ""}</div>`;
+    }
+    html += `</div>`;
+  }
+  return html + `</div>`;
 }

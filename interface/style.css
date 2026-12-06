@@ -405,3 +405,26 @@ input:focus { border-color: var(--or-fonce); }
 .duo-chiffres b { font-size: 20px; color: var(--or-clair); }
 .duo-chiffres span { font-size: 11px; opacity: .7; max-width: 90px; text-align: center; }
 .rouge-texte { color: #e84057; }
+
+/* Type de partie (Historique) */
+.etiquette.file-classee { color: #c8aa6e; border-color: #785a28; margin-top: 6px; display: inline-block; }
+.etiquette.file-normale { color: #0ac8b9; border-color: #0a5a5a; margin-top: 6px; display: inline-block; }
+.etiquette.file-duo { color: #b48cff; border-color: #4a3a78; margin-top: 6px; display: inline-block; }
+
+/* Placement conseillé (plateau hexagonal) */
+.placement-corps { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 22px; }
+.plateau-hex { --t: 52px; padding: 8px 6px 4px; background: #08101d; border: 1px solid var(--ligne); }
+.plateau-sens { text-align: center; font-size: 11px; letter-spacing: .1em; color: var(--or-fonce, #785a28); margin-bottom: 6px; }
+.rangee-hex { display: flex; gap: 4px; margin-bottom: -8px; }
+.rangee-hex.decalee { margin-left: calc(var(--t) / 2 + 2px); }
+.case-hex { width: var(--t); height: calc(var(--t) * 1.12); display: flex; align-items: center; justify-content: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #142238; }
+.case-hex.role-tank { background: #2c4a73; }
+.case-hex.role-carry { background: #7a5a22; }
+.case-hex.role-soutien { background: #1d5b57; }
+.case-hex .champ { width: 40px; height: 40px; }
+.placement-legende { max-width: 380px; font-size: 13px; }
+.placement-legende > div { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.placement-legende i { width: 14px; height: 14px; display: inline-block; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.placement-legende i.role-tank { background: #2c4a73; } .placement-legende i.role-carry { background: #7a5a22; }
+.placement-legende i.role-soutien { background: #1d5b57; }

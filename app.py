@@ -37,6 +37,9 @@ ICONES_OBJETS = ICI / "reference" / "objets"
 fenetre = None
 
 
+FILES_RIOT = {1100: "Classée", 1090: "Normale", 1160: "Double Up"}
+
+
 def _lire_json(chemin: Path):
     try:
         return json.loads(chemin.read_text(encoding="utf-8"))
@@ -95,6 +98,7 @@ class Api:
             return liste
         for d in sorted((p for p in PARTIES.glob("partie_*") if p.is_dir()), reverse=True):
             a = _lire_json(d / "analyse.json")
+            riot = _lire_json(d / "riot.json")
             nb = len(list(d.glob("*.jpg")))
             if not a and nb == 0:
                 continue
@@ -113,6 +117,9 @@ class Api:
                 "notes": a and a["notes"],
                 "axe": a and a["axe"] and a["axe"]["titre"],
                 "en_cours": d.name == E.ETAT.get("partie"),
+                # Type de partie, d'après l'API Riot (None tant que la partie n'est pas retrouvée).
+                "file": riot and FILES_RIOT.get(riot["info"].get("queue_id"), "Autre"),
+                "equipe_place": a and a.get("duo") and a["duo"]["equipe_place"],
             })
         return liste
 
@@ -194,9 +201,12 @@ class Api:
     def compos(self):
         from styles import DESCRIPTION, FENETRE_ROLL, REPERES_NIVEAUX
         import augments
+        import placement
         donnees = _lire_json(COMPOS)
         for c in (donnees or {}).get("compos", []):
             c["augments"] = augments.pour_compo(c)   # déduits des descriptions officielles (pas de stats)
+        if donnees:
+            placement.pour_compos(donnees.get("compos", []))   # placement conseillé, calculé (l'API n'en donne pas)
         return {"donnees": donnees, "descriptions": DESCRIPTION,
                 "fenetres": {k: list(v) for k, v in FENETRE_ROLL.items()},
                 "reperes": {k: {str(n): s for n, s in v.items()} for k, v in REPERES_NIVEAUX.items()}}

@@ -18,14 +18,17 @@ Double-cliquez sur le raccourci **tft-record** du Bureau (ou sur **Lancer tft-re
 L'enregistreur démarre avec l'application ; laissez-la ouverte (vous pouvez la réduire) pendant que vous jouez.
 
 - **Accueil** : état de l'enregistreur (bouton Démarrer / Arrêter), dernière partie analysée, top 5 de la méta, journal.
-- **Historique** : vos parties, avec la place, le style joué, une note par domaine et l'axe de progrès. Cliquez pour ouvrir l'analyse.
 - **Analyse** : axe de progrès n°1, courbes de PV, d'or et de niveau (comparé au repère de votre style),
   puis chaque erreur expliquée (ce qui s'est passé, pourquoi, quoi faire) avec la capture du moment, les points forts,
   vos composants du début et les 10 compos qui collaient le mieux.
 - **Méta** : les compos du moment par style (Hyper roll, Reroll, Fast 8, Fast 9, Fast 10), avec leurs 3 augments les plus adaptés.
   Une recherche classe les compos du plus haut au plus bas taux de victoire (1re place).
-- **Historique → Double Up** : place d'équipe, partenaires, unités en commun avec le partenaire, erreurs de duo qui reviennent.
-- **Profil** : vos parties classées (par défaut) ou normales.
+- **Placement** (fiche compo de la Méta et page Préparer) : où poser vos unités, pour chaque niveau et le plateau final.
+  L'API Riot ne donne pas les positions : le placement est calculé (rôle d'après les objets des meilleurs joueurs,
+  portée d'après les données officielles de Riot dans `donnees/portees.json`, corrigées dans `placement.py` pour TFT).
+- **Historique** : vos parties enregistrées, rangées par type, avec la place, le style, une note par domaine et l'axe de progrès. L'onglet « Classées et normales » indique le type de chaque partie ;
+  l'onglet « Double Up » montre vos parties en duo et les compos jouées par vous et votre partenaire.
+- **Profil** : statistiques de vos parties classées (par défaut), normales ou Double Up (place d'équipe, top 2, partenaires).
 
 À chaque ouverture, l'application lit vos 60 dernières parties dans l'API Riot (classées, normales, Double Up),
 puis met à jour les stats de la méta. Vos parties sont aussi relues à chaque fin d'enregistrement.

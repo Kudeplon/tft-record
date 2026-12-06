@@ -62,7 +62,8 @@ def maj_parties(progression=print) -> dict:
             sien = part and erreurs.decrire_plateau(part, table)
             duo = {"equipe_place": (moi["placement"] + 1) // 2,
                    "partenaire": part and {"nom": part.get("riotIdGameName") or "?", "placement": part["placement"],
-                                           "traits": sien["traits"][:2], "carry": sien["carry"]},
+                                           "traits": sien["traits"][:2], "carry": sien["carry"],
+                                           "unites": sien["unites"]},
                    "communes": sorted({u["nom"] for u in plateau["unites"]} & {u["nom"] for u in sien["unites"]})
                                if sien else []}
         lues.append({
@@ -86,13 +87,14 @@ def maj_parties(progression=print) -> dict:
     return d
 
 
-def _stats(places: list) -> dict:
+def _stats(places: list, seuil: int = 4) -> dict:
+    """seuil : 4 en solo (top 4), 2 en Double Up où la place est celle de l'équipe (top 2 = victoire)."""
     n = len(places)
-    return {"n": n, "place_moy": round(sum(places) / n, 2), "top4": round(100 * sum(p <= 4 for p in places) / n),
+    return {"n": n, "place_moy": round(sum(places) / n, 2), "top4": round(100 * sum(p <= seuil for p in places) / n),
             "victoires": sum(p == 1 for p in places)}
 
 
-def vos_compos(parties: list) -> list:
+def vos_compos(parties: list, seuil: int = 4) -> list:
     """Vos parties regroupées par compo (nom de la compo méta la plus proche, sinon vos 2 traits)."""
     groupes = defaultdict(list)
     for p in parties:
@@ -104,10 +106,11 @@ def vos_compos(parties: list) -> list:
         manquants = Counter(u for p in ps for u in (p["reference"] or {}).get("manquants", []))
         derniere = max(ps, key=lambda p: p["horodatage"])
         sortie.append({
-            "nom": nom, **_stats([p["placement"] for p in ps]),
+            "nom": nom, **_stats([p["placement"] for p in ps], seuil),
             "style": Counter(p["style"] for p in ps).most_common(1)[0][0],
             "carrys": [c for c, _ in Counter(p["carry"] for p in ps if p["carry"]).most_common(2)],
-            "meta": ref and {"place_moy": ref["place_moy"], "top4": ref["top4"], "style": ref["style"]},
+            # Méta = parties classées solo : comparable seulement à des places solo (pas en Double Up).
+            "meta": ref and seuil == 4 and {"place_moy": ref["place_moy"], "top4": ref["top4"], "style": ref["style"]},
             "manquants": [{"nom": u, "fois": n} for u, n in manquants.most_common(3) if n >= max(2, len(ps) / 2)],
             "unites": derniere["unites"],
             "places": [p["placement"] for p in sorted(ps, key=lambda p: p["horodatage"])],
@@ -121,8 +124,9 @@ def _cle_erreur(c: dict) -> str:
     return c["categorie"] + "|" + re.sub(r"\s+", " ", re.sub(r"\d+(-\d+)?", "…", c["titre"])).strip()
 
 
-def progression() -> dict:
-    """Notes et erreurs qui reviennent sur les parties analysées (de la plus ancienne à la plus récente)."""
+def progression(double_up: bool = False) -> dict:
+    """Notes et erreurs qui reviennent sur les parties analysées (de la plus ancienne à la plus récente),
+    en solo ou en Double Up."""
     RESUMES.mkdir(parents=True, exist_ok=True)
     for f in (ICI / "parties").glob("partie_*/analyse.json"):   # parties analysées avant l'onglet Profil
         cible = RESUMES / f"{f.parent.name}.json"
@@ -135,7 +139,8 @@ def progression() -> dict:
                 "constats": [{k: c.get(k) for k in ("categorie", "gravite", "titre", "stage", "correction")}
                              for c in a["constats"]],
             }, ensure_ascii=False), encoding="utf-8")
-    resumes =[r for f in sorted(RESUMES.glob("partie_*.json")) if (r := _lire(f))]
+    resumes = [r for f in sorted(RESUMES.glob("partie_*.json"))
+               if (r := _lire(f)) and bool(r.get("double_up")) == double_up]
     erreurs_vues = defaultdict(list)
     for r in resumes:
         for c in r["constats"]:
@@ -152,35 +157,45 @@ def progression() -> dict:
     recurrentes.sort(key=lambda e: (-e["parties"], -e["gravite"]))
     return {
         "nb": len(resumes),
-        "parties": [{"date": r["date"], "placement": r["placement"], "compo": r["compo"], "style": r["style"],
+        "parties": [{"date": r["date"], "placement": r.get("equipe_place") if double_up else r["placement"],
+                     "compo": r["compo"], "style": r["style"],
                      "notes": r["notes"], "axe": r["axe"]} for r in resumes],
         "recurrentes": recurrentes[:8],
     }
 
 
-FILTRES = {"Classées": ("Classée",), "Normales": ("Normale",)}
+FILTRES = {"Classées": ("Classée",), "Normales": ("Normale",), "Double Up": ("Double Up",)}
 
 
 def profil(filtre: str = "Classées") -> dict:
-    """Tout ce qu'affiche l'onglet Profil : parties classées ou normales (le Double Up est dans l'Historique)."""
+    """Tout ce qu'affiche l'onglet Profil, pour les parties classées, normales ou Double Up.
+    En Double Up, la place est celle de l'équipe (1 à 4) et le « top » est le top 2 (victoire)."""
     d = _lire(SORTIE)
     toutes = (d or {}).get("parties", [])
-    parties = [p for p in toutes if p["file"] in FILTRES.get(filtre, FILTRES["Classées"])]
-    classees = [p for p in parties if p["file"] == "Classée"]
+    filtre = filtre if filtre in FILTRES else "Classées"
+    duo = filtre == "Double Up"
+    parties = [p for p in toutes if p["file"] in FILTRES[filtre]]
+    if duo:
+        parties = [{**p, "placement": p["duo"]["equipe_place"]} for p in parties if p.get("duo")]
+    seuil = 2 if duo else 4
     styles = defaultdict(list)
     for p in parties:
         styles[p["style"]].append(p["placement"])
+    partenaires = defaultdict(list)
+    for p in parties:
+        if duo and p["duo"]["partenaire"]:
+            partenaires[p["duo"]["partenaire"]["nom"]].append(p["placement"])
     return {
-        "maj": d and d["maj"], "joueur": d and d["joueur"], "filtre": filtre,
-        "nb_files": {f: sum(p["file"] in fs for p in toutes) for f, fs in FILTRES.items()}
-                    | {"Double Up": sum(p["file"] == "Double Up" for p in toutes)},
-        "global": _stats([p["placement"] for p in parties]) if parties else None,
-        "classees": _stats([p["placement"] for p in classees]) if classees else None,
-        "styles": sorted(({"style": s, **_stats(pl)} for s, pl in styles.items()), key=lambda s: -s["n"]),
-        "compos": vos_compos(parties),
+        "maj": d and d["maj"], "joueur": d and d["joueur"], "filtre": filtre, "seuil": seuil,
+        "nb_files": {f: sum(p["file"] in fs for p in toutes) for f, fs in FILTRES.items()},
+        "global": _stats([p["placement"] for p in parties], seuil) if parties else None,
+        "styles": sorted(({"style": s, **_stats(pl, seuil)} for s, pl in styles.items()), key=lambda s: -s["n"]),
+        "compos": vos_compos(parties, seuil),
+        "partenaires": sorted(({"nom": n, **_stats(pl, seuil)} for n, pl in partenaires.items()),
+                              key=lambda x: (-x["n"], x["place_moy"])),
         "dernieres": [{"date": p["date"], "placement": p["placement"], "file": p["file"]}
                       for p in sorted(parties, key=lambda p: p["horodatage"])],
-        "progression": progression(),
+        "progression": progression(duo),
     }
 
 
